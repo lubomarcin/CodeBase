@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -m src.main data/sample_project.yaml)",
+      "Bash(py -m src.main data/sample_project.yaml)",
+      "Bash(\"/c/Users/lubomir.marcin/AppData/Local/Programs/Python/Python314/python.exe\" -m pip install pydantic pyyaml rich openpyxl)",
+      "Bash(\"/c/Users/lubomir.marcin/AppData/Local/Programs/Python/Python314/python.exe\" -m src.main data/sample_project.yaml)",
+      "Bash(\"/c/Users/lubomir.marcin/AppData/Local/Programs/Python/Python314/python.exe\" -m pytest tests/test_models.py tests/test_yaml_loader.py -v)",
+      "Bash(\"/c/Users/lubomir.marcin/AppData/Local/Programs/Python/Python314/python.exe\" -m pip install pytest pytest-cov)",
+      "Bash(\"/c/Users/lubomir.marcin/AppData/Local/Programs/Python/Python314/python.exe\" -m pip install \"pytest>=8.0\" \"pytest-cov>=5.0\")",
+      "Bash(\"/c/Users/lubomir.marcin/AppData/Local/Programs/Python/Python314/python.exe\" -m pytest -q)",
+      "Bash(\"/c/Users/lubomir.marcin/AppData/Local/Programs/Python/Python314/python.exe\" -m pytest tests/test_allocator.py -v)",
+      "Bash(\"/c/Users/lubomir.marcin/AppData/Local/Programs/Python/Python314/python.exe\" -m pytest tests/test_validator.py -v)"
+    ]
+  }
+}

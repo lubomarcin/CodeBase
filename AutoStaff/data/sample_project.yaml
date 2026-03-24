@@ -1,0 +1,104 @@
+# =============================================================
+# Staffing Planner — Sample Project Input
+# =============================================================
+# This file defines a realistic project with 3 teams,
+# 4 phases over 11 months, and effort estimates per team/phase.
+# =============================================================
+
+config:
+  working_days_per_month: 20
+  effort_tolerance_pct: 10      # ±10% allowed delta
+  min_allocation: 0.1           # Below 0.1 FTE → round to 0
+  prefer_full_fte: true
+
+timeline:
+  start: "2026-04"
+  phases:
+    - name: "Analysis"
+      duration_months: 2        # Apr–May 2026
+    - name: "Development"
+      duration_months: 5        # Jun–Oct 2026
+    - name: "Testing"
+      duration_months: 3        # Nov 2026–Jan 2027
+    - name: "Deployment"
+      duration_months: 1        # Feb 2027
+
+teams:
+  - name: "Backend"
+    roles:
+      - name: "Backend Lead"
+        max_fte: 0.8
+        count: 1
+      - name: "Backend Developer"
+        max_fte: 1.0
+        count: 2
+
+  - name: "Frontend"
+    roles:
+      - name: "Frontend Lead"
+        max_fte: 0.8
+        count: 1
+      - name: "Frontend Developer"
+        max_fte: 1.0
+        count: 1
+
+  - name: "QA"
+    roles:
+      - name: "QA Lead"
+        max_fte: 0.5
+        count: 1
+      - name: "QA Engineer"
+        max_fte: 1.0
+        count: 2
+
+estimates:
+  # ---- Backend Team ----
+  - team: "Backend"
+    phase: "Analysis"
+    effort_pd: 50
+
+  - team: "Backend"
+    phase: "Development"
+    effort_pd: 380
+
+  - team: "Backend"
+    phase: "Testing"
+    effort_pd: 60
+
+  - team: "Backend"
+    phase: "Deployment"
+    effort_pd: 20
+
+  # ---- Frontend Team ----
+  - team: "Frontend"
+    phase: "Analysis"
+    effort_pd: 30
+
+  - team: "Frontend"
+    phase: "Development"
+    effort_pd: 220
+
+  - team: "Frontend"
+    phase: "Testing"
+    effort_pd: 40
+
+  - team: "Frontend"
+    phase: "Deployment"
+    effort_pd: 10
+
+  # ---- QA Team ----
+  - team: "QA"
+    phase: "Analysis"
+    effort_pd: 10
+
+  - team: "QA"
+    phase: "Development"
+    effort_pd: 40
+
+  - team: "QA"
+    phase: "Testing"
+    effort_pd: 180
+
+  - team: "QA"
+    phase: "Deployment"
+    effort_pd: 15
