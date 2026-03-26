@@ -79,14 +79,15 @@ staffing-planner/
 - **Person-day (PD)**: 1 day of 1 person's work. 1 FTE/month ≈ 18.5 PD
 - **Phase**: A named time period (e.g., "Analysis", "Development") with start month and duration
 - **Estimate**: Total person-days needed per team per phase
-- **Allocation rule**: A constraint applied during or after allocation (e.g., prefer 1.0 FTE, allow ±10% effort delta)
+- **Allocation rule**: A constraint applied during or after allocation (e.g., prefer 1.0 FTE, allow +10% effort delta)
 
 ## Allocation Rules (must be configurable)
 1. **Full FTE preference**: Fill months at 1.0 before using fractional values
-2. **Effort tolerance**: Allow configurable delta (default ±10%) between staffed PDs and estimated PDs
+2. **Effort tolerance**: Allow configurable delta (default +10%) between staffed PDs and estimated PDs
 3. **Max allocation**: A role cannot exceed its defined max_fte (default 1.0) in any month
 4. **Phase boundaries**: Allocation for a team's estimate stays within the phase's date range
 5. **Minimum allocation**: Below a configurable threshold (default 0.1), round down to 0
+6. **Continuous allocation**: A role should be allocated continuously if possible (e.g. start later in the first phase, end earlier in the  last phase)
 
 ## Testing Requirements
 - Every rule must have its own test with at least 3 cases (normal, boundary, violation)
