@@ -23,10 +23,12 @@ def allocate(project: ProjectInput) -> tuple[AllocationGrid, list[str]]:
 
     Algorithm (per team/phase estimate):
     1. Distribute effort proportionally across roles (weighted by count × max_fte).
-    2. For each individual, fill months at max_fte first (prefer_full_fte=True)
-       or distribute evenly (prefer_full_fte=False).  Any remaining effort after
-       full months is spread as a uniform taper across the remaining phase months,
-       so allocation reduces gradually rather than dropping abruptly to zero.
+    2. Within each role, pack sequentially: Person #1 fills to their phase capacity
+       first (max_fte × duration × wd), then any remaining effort overflows to
+       Person #2, and so on.  This minimises headcount — later-numbered people only
+       appear when earlier ones are fully loaded — and maximises individual
+       utilisation.  Each person's allocation is continuous (full months first, then
+       a uniform taper on remaining months) with no idle gaps.
     3. Apply MinAllocationRule to drop sub-threshold FTE values.
     4. Accumulate into the grid.
     5. Validate effort tolerance per (team, phase).
@@ -92,13 +94,22 @@ def allocate(project: ProjectInput) -> tuple[AllocationGrid, list[str]]:
                 if total_weight > 0
                 else 0.0
             )
-            per_person_effort = role_effort / role.count if role.count > 0 else 0.0
+            # Sequential packing: fill Person #1 to capacity, then overflow to
+            # Person #2, etc.  This keeps each person's utilisation as high as
+            # possible and avoids splitting effort evenly across all headcount.
+            remaining_role_effort = role_effort
+            person_capacity_pd = role.max_fte * len(alloc_months) * cfg.working_days_per_month
 
             for person_name in _person_names(role):
+                person_effort = (
+                    min(remaining_role_effort, person_capacity_pd)
+                    if remaining_role_effort > 0
+                    else 0.0
+                )
                 month_alloc = _allocate_person(
                     months=alloc_months,
                     role=role,
-                    effort_pd=per_person_effort,
+                    effort_pd=person_effort,
                     cfg=cfg,
                     full_fte_rule=full_fte_rule,
                 )
@@ -108,8 +119,13 @@ def allocate(project: ProjectInput) -> tuple[AllocationGrid, list[str]]:
                 for month, fte in month_alloc.items():
                     grid.set(person_name, month, grid.get(person_name, month) + fte)
 
+                # Subtract requested person_effort (not actual person_pd) so that
+                # floating-point rounding from FullFtePreferenceRule does not leave a
+                # tiny residual that would cause the next person to be bumped up to
+                # the min_allocation floor and over-allocate the total.
                 person_pd = sum(month_alloc.values()) * cfg.working_days_per_month
                 team_allocated_pd += person_pd
+                remaining_role_effort = max(0.0, remaining_role_effort - person_effort)
 
                 # Per-person rule checks
                 if cfg.prefer_full_fte:

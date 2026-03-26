@@ -311,17 +311,21 @@ class TestCoverageGuarantee:
 class TestMultiRole:
     """Effort is distributed proportionally by count × max_fte."""
 
-    def test_two_equal_roles_split_evenly(self):
-        # 2 Devs with max_fte=1.0, effort=40 PD → each Dev gets 20 PD → 1 month at 1.0
+    def test_sequential_packing_first_person_filled_before_second(self):
+        # 2 Devs with max_fte=1.0, effort=40 PD over 2 months (capacity=40 PD per person)
+        # Sequential packing: Dev #1 absorbs all 40 PD (2 full months), Dev #2 gets 0
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=2)],
             phases=[Phase(name="P1", duration_months=2)],
             estimates=[est("P1", 40.0)],
         )
         grid, warnings = allocate(project)
-        # Each person gets 20 PD → 1 month at 1.0
+        # Dev #1 fills both months at full capacity
         assert grid.get("Dev #1", "2026-01") == pytest.approx(1.0)
-        assert grid.get("Dev #2", "2026-01") == pytest.approx(1.0)
+        assert grid.get("Dev #1", "2026-02") == pytest.approx(1.0)
+        # Dev #2 is not needed — effort fits in one person
+        assert grid.get("Dev #2", "2026-01") == pytest.approx(0.0)
+        assert grid.get("Dev #2", "2026-02") == pytest.approx(0.0)
         assert warnings == []
 
     def test_proportional_split_by_max_fte(self):
