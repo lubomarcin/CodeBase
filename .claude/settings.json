@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python -m src.main data/sample_project.yaml)",
+      "Bash(python -m src.main data/real_project_A.yaml)"
+    ]
+  }
+}

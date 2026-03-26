@@ -494,9 +494,9 @@ class TestApplyAdjustments:
         assert dev_role.count == 1
 
     def test_apply_picks_most_demanding_phase_recommendation(self):
-        # P1: 1-month, estimate=20 → no change needed
-        # P2: 1-month, estimate=80 → needs 4 devs
-        # apply should use the P2 recommendation (highest effort)
+        # P1: 1-month, estimate=20 → no change needed (within tolerance, no adjustments)
+        # P2: 1-month, estimate=80 → needs 4 devs (highest required FTE per month)
+        # apply should use the P2 recommendation
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[
@@ -510,6 +510,27 @@ class TestApplyAdjustments:
         new_project = adjuster.apply_adjustments(project, summaries)
         dev_role = new_project.team_by_name("Team").roles[0]
         assert dev_role.count == 4   # matches P2 recommendation
+
+    def test_apply_picks_phase_with_highest_required_fte_not_highest_effort(self):
+        # P1: 10-month, estimate=900 PD → needs ceil(891/200)=5 devs, max_fte≈0.90 → total FTE=4.5
+        # P2: 1-month,  estimate=80 PD  → needs ceil(79.2/20)=4 devs, max_fte=1.0  → total FTE=4.0
+        # P1 has higher estimated_pd but P2 has higher required FTE per month.
+        # apply should use P1 recommendation (highest total FTE) to cover both phases.
+        project = make_project(
+            roles=[Role(name="Dev", max_fte=1.0, count=1)],
+            phases=[
+                Phase(name="P1", duration_months=10),
+                Phase(name="P2", duration_months=1),
+            ],
+            estimates=[est("P1", 900.0), est("P2", 80.0)],
+        )
+        adjuster = CapacityAdjuster(make_config())
+        summaries = adjuster.recommend_adjustments(project)
+        new_project = adjuster.apply_adjustments(project, summaries)
+        dev_role = new_project.team_by_name("Team").roles[0]
+        # P1 needs 5 devs (ceil(891/200)=5); P2 needs 4 devs (ceil(79.2/20)=4).
+        # P1 wins by total FTE — team should be sized for 5 devs.
+        assert dev_role.count == 5
 
     def test_apply_returns_valid_project_input(self):
         project = make_project(

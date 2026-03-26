@@ -10,6 +10,8 @@ config:
   effort_tolerance_pct: 10      # ±10% allowed delta
   min_allocation: 0.1           # Below 0.1 FTE → round to 0
   prefer_full_fte: true
+  capacity_adjustment_enabled: true       # Detect and report capacity gaps
+  enable_pre_allocation_adjustment: true  # Auto-resize teams to cover estimates
 
 timeline:
   start: "2026-04"

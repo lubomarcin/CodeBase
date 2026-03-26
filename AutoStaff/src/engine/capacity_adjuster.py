@@ -84,14 +84,25 @@ class CapacityAdjuster:
 
         Only summaries that contain actual adjustments are considered.
         """
-        # Group summaries by team, keeping only those with real adjustments
+        # Group summaries by team, keeping only those with real adjustments.
+        # Select the phase whose recommendation requires the highest total FTE per
+        # month (count × max_fte).  This guarantees that the chosen team size is
+        # large enough to cover every phase: if a short but intensive phase needs
+        # more people per month than a longer phase with a larger total effort, the
+        # short phase wins.  Using raw estimated_pd would silently under-size the
+        # team for high-intensity short phases.
         team_candidate: dict[str, CapacityAdjustmentSummary] = {}
         for s in summaries:
             if not s.adjustments:
                 continue
             existing = team_candidate.get(s.team_name)
-            if existing is None or s.estimated_pd > existing.estimated_pd:
+            s_fte = sum(adj.recommended_count * adj.recommended_max_fte for adj in s.adjustments)
+            if existing is None:
                 team_candidate[s.team_name] = s
+            else:
+                ex_fte = sum(adj.recommended_count * adj.recommended_max_fte for adj in existing.adjustments)
+                if s_fte > ex_fte:
+                    team_candidate[s.team_name] = s
 
         new_teams: list[Team] = []
         for team in project.teams:
