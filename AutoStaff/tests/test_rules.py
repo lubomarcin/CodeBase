@@ -36,10 +36,10 @@ class TestFullFtePreferenceRuleApply:
         assert result["2026-05"] == pytest.approx(0.5)
 
     def test_partial_fill_no_full_months(self):
-        # 5 PD → 0 full months, 0.25 FTE in first month
+        # 5 PD → 0 full months; 5/(2×20)=0.125 FTE spread as uniform taper
         result = self.rule.apply(MONTHS_2, max_fte=1.0, effort_pd=5.0, working_days=WD, min_allocation=MIN_ALLOC)
-        assert result["2026-04"] == pytest.approx(0.25)
-        assert result["2026-05"] == pytest.approx(0.0)
+        assert result["2026-04"] == pytest.approx(0.125)
+        assert result["2026-05"] == pytest.approx(0.125)
 
     def test_multi_phase_months_with_partial_last(self):
         # 50 PD over 3 months (max 60 PD capacity) → 2 full + 0.5 FTE
@@ -111,10 +111,17 @@ class TestFullFtePreferenceRuleValidate:
         assert self.rule.validate(alloc, max_fte=1.0) == []
 
     def test_multiple_fractional_months_warns(self):
+        # Non-uniform fractional values are a violation (not a valid taper)
         alloc = {"2026-04": 0.8, "2026-05": 0.6, "2026-06": 0.4}
         warnings = self.rule.validate(alloc, max_fte=1.0)
         assert len(warnings) == 1
         assert "3 months" in warnings[0]
+        assert "non-uniform" in warnings[0]
+
+    def test_uniform_taper_no_warning(self):
+        # Full months followed by uniform taper months — valid taper pattern
+        alloc = {"2026-04": 1.0, "2026-05": 1.0, "2026-06": 0.25, "2026-07": 0.25}
+        assert self.rule.validate(alloc, max_fte=1.0) == []
 
     def test_all_zeros_no_warning(self):
         alloc = {"2026-04": 0.0, "2026-05": 0.0}

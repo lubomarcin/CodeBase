@@ -2,6 +2,25 @@
 from pydantic import BaseModel, field_validator
 
 
+class CapacityAdjustmentConfig(BaseModel):
+    """Per-team bounds for capacity adjustment recommendations.
+
+    Overrides the global defaults from AppConfig when set on a Team.
+    lower_bound_pct: how many % below the estimate the capacity may be
+    upper_bound_pct: how many % above the estimate the capacity may be
+    """
+
+    lower_bound_pct: float = 1.0
+    upper_bound_pct: float = 10.0
+
+    @field_validator("lower_bound_pct", "upper_bound_pct")
+    @classmethod
+    def non_negative_bound(cls, v: float) -> float:
+        if not (0.0 <= v <= 100.0):
+            raise ValueError("bound must be in [0.0, 100.0]")
+        return v
+
+
 class Role(BaseModel):
     """A named position within a team, with capacity constraints."""
 
@@ -29,6 +48,7 @@ class Team(BaseModel):
 
     name: str
     roles: list[Role]
+    capacity_adjustment: CapacityAdjustmentConfig | None = None
 
     @field_validator("roles")
     @classmethod

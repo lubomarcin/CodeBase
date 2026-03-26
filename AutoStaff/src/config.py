@@ -11,6 +11,12 @@ class AppConfig(BaseModel):
     prefer_full_fte: bool = True         # Fill months at max_fte before going fractional
     allow_parallel_phases: bool = False  # If True, phases may overlap
 
+    # Capacity adjustment feature flags and defaults
+    capacity_adjustment_enabled: bool = False      # Master switch; disabled by default
+    enable_pre_allocation_adjustment: bool = False # Auto-apply recommendations before allocation
+    lower_bound_pct: float = 1.0   # Capacity may be at most N% below estimate
+    upper_bound_pct: float = 10.0  # Capacity may be at most N% above estimate
+
     @field_validator("working_days_per_month")
     @classmethod
     def positive_working_days(cls, v: float) -> float:
@@ -30,4 +36,11 @@ class AppConfig(BaseModel):
     def valid_min_allocation(cls, v: float) -> float:
         if not (0.0 <= v < 1.0):
             raise ValueError("min_allocation must be in [0.0, 1.0)")
+        return v
+
+    @field_validator("lower_bound_pct", "upper_bound_pct")
+    @classmethod
+    def non_negative_bound(cls, v: float) -> float:
+        if not (0.0 <= v <= 100.0):
+            raise ValueError("bound must be in [0.0, 100.0]")
         return v

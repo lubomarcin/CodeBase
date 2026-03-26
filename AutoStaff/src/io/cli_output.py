@@ -32,10 +32,11 @@ def print_allocation(
     """Print the complete staffing plan to the terminal.
 
     Sections printed in order:
-    1. Allocation grid   (roles × months, colour-coded FTE)
-    2. Role summary      (allocated vs estimated PD, delta%)
-    3. Month summary     (total FTE and PD per month)
-    4. Warnings          (if any)
+    1. Allocation grid             (roles × months, colour-coded FTE)
+    2. Role summary                (allocated vs estimated PD, delta%)
+    3. Month summary               (total FTE and PD per month)
+    4. Capacity adjustment table   (only when recommendations exist)
+    5. Warnings                    (if any)
     """
     if console is None:
         console = Console()
@@ -53,6 +54,9 @@ def print_allocation(
     console.print()
     _print_month_summary(console, report, project)
     console.print()
+    if report.capacity_adjustments:
+        _print_capacity_adjustments(console, report)
+        console.print()
     _print_warnings(console, report)
 
 
@@ -235,6 +239,76 @@ def _print_phase_summary(
         )
 
     console.print(table)
+
+
+# ---------------------------------------------------------------------------
+# Section: capacity adjustment recommendations
+# ---------------------------------------------------------------------------
+
+def _print_capacity_adjustments(
+    console: Console,
+    report: ValidationReport,
+) -> None:
+    """Print the Capacity Adjustment Recommendations table."""
+    table = Table(
+        title="[bold]Capacity Adjustment Recommendations[/bold]",
+        title_justify="left",
+        box=box.SIMPLE_HEAD,
+        show_edge=False,
+        pad_edge=False,
+    )
+    table.add_column("Team", style="bold white", no_wrap=True, min_width=12)
+    table.add_column("Phase", no_wrap=True, min_width=14)
+    table.add_column("Est. PD", justify="right", min_width=9)
+    table.add_column("Orig Cap PD", justify="right", min_width=11)
+    table.add_column("Orig Delta", justify="right", min_width=10)
+    table.add_column("Rec Cap PD", justify="right", min_width=10)
+    table.add_column("Rec Delta", justify="right", min_width=9)
+    table.add_column("In Bounds", justify="center", min_width=9)
+    table.add_column("Adjustments", min_width=30)
+
+    for s in report.capacity_adjustments:
+        orig_style, _ = _delta_display(s.original_delta_pct, tolerance=10.0)
+        rec_style = "green" if s.within_tolerance or s.adjustment_achievable else "yellow"
+
+        if s.within_tolerance:
+            bounds_cell = "[green]YES[/green]"
+        elif s.adjustment_achievable:
+            bounds_cell = "[yellow]ADJ[/yellow]"
+        else:
+            bounds_cell = "[red]BEST[/red]"
+
+        adj_parts: list[str] = []
+        for adj in s.adjustments:
+            parts: list[str] = []
+            if adj.recommended_count != adj.original_count:
+                delta = adj.recommended_count - adj.original_count
+                sign = "+" if delta > 0 else ""
+                parts.append(f"{adj.role_name}: count {sign}{delta}")
+            if abs(adj.recommended_max_fte - adj.original_max_fte) > 1e-4:
+                delta_fte = adj.recommended_max_fte - adj.original_max_fte
+                sign = "+" if delta_fte > 0 else ""
+                parts.append(f"{adj.role_name}: fte {sign}{delta_fte:.2f}")
+            adj_parts.extend(parts)
+        adj_text = "; ".join(adj_parts) if adj_parts else "[dim]none[/dim]"
+
+        table.add_row(
+            s.team_name,
+            s.phase_name,
+            f"{s.estimated_pd:.1f}",
+            f"{s.original_capacity_pd:.1f}",
+            f"[{orig_style}]{s.original_delta_pct:+.1f}%[/{orig_style}]",
+            f"{s.recommended_capacity_pd:.1f}",
+            f"[{rec_style}]{s.recommended_delta_pct:+.1f}%[/{rec_style}]",
+            bounds_cell,
+            adj_text,
+        )
+
+    console.print(table)
+    console.print(
+        "[dim]  In Bounds: YES=already OK  ADJ=recommendation achieves bounds  "
+        "BEST=best-effort (bounds not fully achievable)[/dim]"
+    )
 
 
 # ---------------------------------------------------------------------------

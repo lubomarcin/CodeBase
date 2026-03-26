@@ -452,16 +452,17 @@ class TestMultiPhase:
 
 
 # ---------------------------------------------------------------------------
-# Continuous allocation (no gaps between phases)
+# Continuous allocation (start full, taper down)
 # ---------------------------------------------------------------------------
 
 class TestContinuousAllocation:
-    """Non-last phases are right-aligned so the person arrives late but works
-    continuously into the next phase, with no idle months in between."""
+    """All phases are left-aligned: full FTE at the start of a phase, tapering
+    down toward the end.  This is the natural workload pattern — start at maximum
+    capacity, reduce as work completes, never ramp up just before a phase ends."""
 
-    def test_partial_first_phase_right_aligned(self):
-        # Phase 1 (2 months), effort=20 PD (1 full month) — NOT last phase.
-        # Person should be in 2026-02 (end of phase), not 2026-01 (start).
+    def test_partial_phase_starts_at_full_fte(self):
+        # Phase 1 (2 months), effort=20 PD (1 full month).
+        # Person works month 1 at full FTE, finishes early; month 2 stays 0.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[
@@ -471,73 +472,60 @@ class TestContinuousAllocation:
             estimates=[est("P1", 20.0), est("P2", 20.0)],
         )
         grid, _ = allocate(project)
-        assert grid.get("Dev", "2026-01") == pytest.approx(0.0)   # late start
-        assert grid.get("Dev", "2026-02") == pytest.approx(1.0)   # end of P1
-        assert grid.get("Dev", "2026-03") == pytest.approx(1.0)   # P2 (last)
+        assert grid.get("Dev", "2026-01") == pytest.approx(1.0)   # P1 start — full
+        assert grid.get("Dev", "2026-02") == pytest.approx(0.0)   # P1 end — done early
+        assert grid.get("Dev", "2026-03") == pytest.approx(1.0)   # P2 start — full
 
-    def test_no_gap_between_phases(self):
-        # P1: 3 months, effort=20 PD (fills 1 month). Right-aligned → last month of P1.
-        # P2: 3 months, effort=60 PD (fills all 3). Contiguous from P1's end.
+    def test_fully_allocated_phase_all_months_at_max_fte(self):
+        # P1 fills all 3 months. P2 fills all 3. No zeros anywhere.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[
                 Phase(name="P1", duration_months=3),
                 Phase(name="P2", duration_months=3),
             ],
-            estimates=[est("P1", 20.0), est("P2", 60.0)],
+            estimates=[est("P1", 60.0), est("P2", 60.0)],
         )
         grid, _ = allocate(project)
-        months = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"]
-        allocations = [grid.get("Dev", m) for m in months]
-        # P1 right-aligned: first two months 0, last month 1.0
-        assert allocations[0] == pytest.approx(0.0)
-        assert allocations[1] == pytest.approx(0.0)
-        assert allocations[2] == pytest.approx(1.0)   # end of P1
-        # P2 fully allocated — no gap
-        assert allocations[3] == pytest.approx(1.0)
-        assert allocations[4] == pytest.approx(1.0)
-        assert allocations[5] == pytest.approx(1.0)
+        for m in ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"]:
+            assert grid.get("Dev", m) == pytest.approx(1.0)
 
-    def test_no_internal_zero_between_active_months(self):
-        # P1: 3 months, effort=40 PD (2 full months). P2: 2 months, effort=40 PD.
-        # Right-aligned P1 → last 2 months of P1. P2 starts immediately after.
+    def test_fractional_phase_taper_down(self):
+        # P1: 3 months, effort=30 PD → 1 full month (20 PD) + 10 PD remainder.
+        # Taper: 10/(2×20)=0.25 spread across the 2 later months — gradual wind-down.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[
                 Phase(name="P1", duration_months=3),
-                Phase(name="P2", duration_months=2),
+                Phase(name="P2", duration_months=1),
             ],
-            estimates=[est("P1", 40.0), est("P2", 40.0)],
+            estimates=[est("P1", 30.0), est("P2", 20.0)],
         )
         grid, _ = allocate(project)
-        months = ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05"]
-        allocations = [grid.get("Dev", m) for m in months]
-        # P1 right-aligned: first month 0, last two months 1.0
-        assert allocations[0] == pytest.approx(0.0)
-        assert allocations[1] == pytest.approx(1.0)
-        assert allocations[2] == pytest.approx(1.0)
-        # P2 (last) left-aligned — no gap
-        assert allocations[3] == pytest.approx(1.0)
-        assert allocations[4] == pytest.approx(1.0)
+        assert grid.get("Dev", "2026-01") == pytest.approx(1.0)   # P1 full start
+        assert grid.get("Dev", "2026-02") == pytest.approx(0.25)  # taper
+        assert grid.get("Dev", "2026-03") == pytest.approx(0.25)  # taper
+        assert grid.get("Dev", "2026-04") == pytest.approx(1.0)   # P2 full start
 
-    def test_last_phase_left_aligned(self):
-        # P2 is last phase. Effort=20 PD in a 2-month phase → person fills month 1
-        # of P2 and leaves (early exit), month 2 stays 0.
+    def test_taper_down_applies_to_any_phase_position(self):
+        # The taper-down pattern applies regardless of whether the phase is first,
+        # middle, or last.  Effort=30 PD in a 3-month last phase tapers down too.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[
                 Phase(name="P1", duration_months=1),
-                Phase(name="P2", duration_months=2),
+                Phase(name="P2", duration_months=3),
             ],
-            estimates=[est("P1", 20.0), est("P2", 20.0)],
+            estimates=[est("P1", 20.0), est("P2", 30.0)],
         )
         grid, _ = allocate(project)
         assert grid.get("Dev", "2026-01") == pytest.approx(1.0)   # P1
-        assert grid.get("Dev", "2026-02") == pytest.approx(1.0)   # P2 start
-        assert grid.get("Dev", "2026-03") == pytest.approx(0.0)   # early exit
+        assert grid.get("Dev", "2026-02") == pytest.approx(1.0)   # P2 full start
+        assert grid.get("Dev", "2026-03") == pytest.approx(0.25)  # taper
+        assert grid.get("Dev", "2026-04") == pytest.approx(0.25)  # taper
 
-    def test_single_phase_unchanged(self):
-        # Only one phase → it IS the last phase → left-aligned, same as before.
+    def test_single_phase_starts_full_tapers_if_partial(self):
+        # Single phase, effort=20 PD in 2 months → full first month, zero second.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[Phase(name="P1", duration_months=2)],
@@ -547,8 +535,8 @@ class TestContinuousAllocation:
         assert grid.get("Dev", "2026-01") == pytest.approx(1.0)
         assert grid.get("Dev", "2026-02") == pytest.approx(0.0)
 
-    def test_fully_allocated_non_last_phase_unchanged(self):
-        # All months full → reversing has no observable effect.
+    def test_fully_allocated_phase_alignment_is_irrelevant(self):
+        # When all months are filled at max_fte there is no taper — all months 1.0.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[
@@ -562,22 +550,26 @@ class TestContinuousAllocation:
         assert grid.get("Dev", "2026-02") == pytest.approx(1.0)
         assert grid.get("Dev", "2026-03") == pytest.approx(1.0)
 
-    def test_fractional_non_last_phase_right_aligned(self):
-        # P1: 3 months, effort=30 PD → 1 full + 0.5 partial. Right-aligned:
-        # months filled from end → last two months: 0.5, 1.0 (partial first, full last).
+    def test_four_phases_taper_down_each_phase(self):
+        # Each of 4 phases has 1 full month + remainder; all taper down.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[
-                Phase(name="P1", duration_months=3),
-                Phase(name="P2", duration_months=1),
+                Phase(name="Analysis", duration_months=1),    # 2026-01
+                Phase(name="Development", duration_months=2), # 2026-02, 2026-03
+                Phase(name="Testing", duration_months=1),     # 2026-04
             ],
-            estimates=[est("P1", 30.0), est("P2", 20.0)],
+            estimates=[
+                est("Analysis", 20.0),     # 1 full month
+                est("Development", 40.0),  # 2 full months
+                est("Testing", 10.0),      # 0.5 FTE in Apr
+            ],
         )
         grid, _ = allocate(project)
-        assert grid.get("Dev", "2026-01") == pytest.approx(0.0)   # idle, not started
-        assert grid.get("Dev", "2026-02") == pytest.approx(0.5)   # partial
-        assert grid.get("Dev", "2026-03") == pytest.approx(1.0)   # full, end of P1
-        assert grid.get("Dev", "2026-04") == pytest.approx(1.0)   # P2 (last)
+        assert grid.get("Dev", "2026-01") == pytest.approx(1.0)   # Analysis
+        assert grid.get("Dev", "2026-02") == pytest.approx(1.0)   # Development
+        assert grid.get("Dev", "2026-03") == pytest.approx(1.0)   # Development
+        assert grid.get("Dev", "2026-04") == pytest.approx(0.5)   # Testing
 
 
 # ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from src.config import AppConfig
-from src.models.team import Role, Team
+from src.models.team import CapacityAdjustmentConfig, Role, Team
 from src.models.timeline import Phase, Timeline
 from src.models.estimate import Estimate
 from src.models.project import ProjectInput
@@ -99,7 +99,18 @@ def _parse_teams(raw: dict) -> list[Team]:
                 f"teams[{i}] ('{team_raw.get('name', '?')}') must have at least one role"
             )
         roles = [Role(**r) for r in roles_raw]
-        teams.append(Team(name=team_raw["name"], roles=roles))
+        capacity_adj: CapacityAdjustmentConfig | None = None
+        if "capacity_adjustment" in team_raw:
+            adj_raw = team_raw["capacity_adjustment"]
+            if not isinstance(adj_raw, dict):
+                raise ValueError(
+                    f"teams[{i}] ('{team_raw.get('name', '?')}') "
+                    f"'capacity_adjustment' must be a mapping"
+                )
+            capacity_adj = CapacityAdjustmentConfig(**adj_raw)
+        teams.append(
+            Team(name=team_raw["name"], roles=roles, capacity_adjustment=capacity_adj)
+        )
 
     return teams
 

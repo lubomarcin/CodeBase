@@ -6,7 +6,7 @@
 # =============================================================
 
 config:
-  working_days_per_month: 20
+  working_days_per_month: 18.5
   effort_tolerance_pct: 10      # ±10% allowed delta
   min_allocation: 0.1           # Below 0.1 FTE → round to 0
   prefer_full_fte: true
@@ -72,7 +72,7 @@ estimates:
   # ---- Frontend Team ----
   - team: "Frontend"
     phase: "Analysis"
-    effort_pd: 30
+    effort_pd: 50
 
   - team: "Frontend"
     phase: "Development"

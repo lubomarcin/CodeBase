@@ -9,7 +9,7 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from src.config import AppConfig
-from src.models.allocation import AllocationGrid
+from src.models.allocation import AllocationGrid, CapacityAdjustmentSummary
 from src.models.project import ProjectInput
 from src.models.team import Role
 from src.engine.allocator import _person_names
@@ -50,13 +50,18 @@ class ValidationReport(BaseModel):
     per_phase_summary: dict[str, PhaseSummary]
     per_month_summary: dict[str, MonthSummary]
     warnings: list[str]
+    capacity_adjustments: list[CapacityAdjustmentSummary] = []
 
 
 # ---------------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------------
 
-def validate(grid: AllocationGrid, project: ProjectInput) -> ValidationReport:
+def validate(
+    grid: AllocationGrid,
+    project: ProjectInput,
+    capacity_adjustments: list[CapacityAdjustmentSummary] | None = None,
+) -> ValidationReport:
     """Inspect a completed AllocationGrid and return a structured report.
 
     Summaries produced:
@@ -68,6 +73,12 @@ def validate(grid: AllocationGrid, project: ProjectInput) -> ValidationReport:
     - Effort tolerance violations (per phase)
     - max_fte violations (per role/month)
     - Idle roles in phases where their team has an estimate
+
+    Args:
+        grid:                 Completed allocation grid from allocate().
+        project:              Validated project definition.
+        capacity_adjustments: Optional list from CapacityAdjuster.recommend_adjustments();
+                              included verbatim in the report for downstream rendering.
     """
     cfg = project.config
     wd = cfg.working_days_per_month
@@ -83,6 +94,7 @@ def validate(grid: AllocationGrid, project: ProjectInput) -> ValidationReport:
         per_phase_summary=per_phase_summary,
         per_month_summary=per_month_summary,
         warnings=warnings,
+        capacity_adjustments=capacity_adjustments or [],
     )
 
 

@@ -1,8 +1,37 @@
-"""AllocationCell and AllocationGrid models."""
+"""AllocationCell, AllocationGrid, and capacity adjustment output models."""
 from pydantic import BaseModel, field_validator
 
 # Per-role monthly allocation: {month_label: fte_value}
 MonthAlloc = dict[str, float]
+
+
+class RoleAdjustment(BaseModel):
+    """Recommended change for a single role within a capacity adjustment."""
+
+    role_name: str
+    original_count: int
+    recommended_count: int
+    original_max_fte: float
+    recommended_max_fte: float
+
+
+class CapacityAdjustmentSummary(BaseModel):
+    """Capacity alignment report for one (team, phase) pair.
+
+    Compares the team's theoretical maximum capacity against the estimate and
+    provides role-level recommendations to bring capacity within tolerance bounds.
+    """
+
+    team_name: str
+    phase_name: str
+    estimated_pd: float
+    original_capacity_pd: float
+    recommended_capacity_pd: float
+    original_delta_pct: float    # (original_capacity - estimated) / estimated × 100
+    recommended_delta_pct: float # (recommended_capacity - estimated) / estimated × 100
+    within_tolerance: bool       # True when original capacity already satisfies bounds
+    adjustments: list[RoleAdjustment]
+    adjustment_achievable: bool  # True when recommendation falls within tolerance bounds
 
 
 class AllocationCell(BaseModel):

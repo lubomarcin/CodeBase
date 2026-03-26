@@ -70,6 +70,8 @@ def export_to_excel(
     wb = Workbook()
     _write_grid_sheet(wb, grid, project)
     _write_summary_sheet(wb, project, report)
+    if report.capacity_adjustments:
+        _write_capacity_adjustments_sheet(wb, report)
     wb.save(path)
 
 
@@ -337,3 +339,83 @@ def _person_names_for(role) -> list[str]:
     if role.count == 1:
         return [role.name]
     return [f"{role.name} #{i + 1}" for i in range(role.count)]
+
+
+# ---------------------------------------------------------------------------
+# Sheet 3 — Capacity Adjustments
+# ---------------------------------------------------------------------------
+
+_FILL_IN_BOUNDS  = PatternFill("solid", fgColor="C6EFCE")   # light green  — already OK
+_FILL_ADJUSTED   = PatternFill("solid", fgColor="FFEB9C")   # light amber  — recommendation achieves bounds
+_FILL_BEST_EFFORT = PatternFill("solid", fgColor="FFC7CE")  # light red    — best-effort only
+
+
+def _write_capacity_adjustments_sheet(wb: Workbook, report: ValidationReport) -> None:
+    """Write a 'Capacity Adjustments' sheet listing per-(team,phase) recommendations."""
+    ws = wb.create_sheet("Capacity Adjustments")
+
+    headers = [
+        "Team", "Phase", "Est. PD",
+        "Orig Cap PD", "Orig Delta %",
+        "Rec Cap PD", "Rec Delta %",
+        "In Bounds", "Adjustments",
+    ]
+    row = _header_row(ws, 1, headers)
+
+    for s in report.capacity_adjustments:
+        # Build adjustment text
+        adj_parts: list[str] = []
+        for adj in s.adjustments:
+            if adj.recommended_count != adj.original_count:
+                delta = adj.recommended_count - adj.original_count
+                sign = "+" if delta > 0 else ""
+                adj_parts.append(f"{adj.role_name}: count {sign}{delta}")
+            if abs(adj.recommended_max_fte - adj.original_max_fte) > 1e-4:
+                d = adj.recommended_max_fte - adj.original_max_fte
+                sign = "+" if d > 0 else ""
+                adj_parts.append(f"{adj.role_name}: fte {sign}{d:.2f}")
+        adj_text = "; ".join(adj_parts) if adj_parts else "none"
+
+        if s.within_tolerance:
+            status_label = "YES"
+            status_fill = _FILL_IN_BOUNDS
+        elif s.adjustment_achievable:
+            status_label = "ADJ"
+            status_fill = _FILL_ADJUSTED
+        else:
+            status_label = "BEST"
+            status_fill = _FILL_BEST_EFFORT
+
+        values = [
+            s.team_name,
+            s.phase_name,
+            round(s.estimated_pd, 1),
+            round(s.original_capacity_pd, 1),
+            round(s.original_delta_pct, 1),
+            round(s.recommended_capacity_pd, 1),
+            round(s.recommended_delta_pct, 1),
+            status_label,
+            adj_text,
+        ]
+        for col, val in enumerate(values, start=1):
+            cell = ws.cell(row=row, column=col, value=val)
+            cell.border = _THIN_BORDER
+            cell.alignment = _CENTER
+        ws.cell(row=row, column=1).alignment = _LEFT
+        ws.cell(row=row, column=9).alignment = _LEFT
+
+        # Colour the delta cells
+        ws.cell(row=row, column=5).fill = _delta_fill(s.original_delta_pct)
+        ws.cell(row=row, column=7).fill = _delta_fill(s.recommended_delta_pct)
+
+        # Colour the status cell
+        status_cell = ws.cell(row=row, column=8)
+        status_cell.fill = status_fill
+        status_cell.font = _FONT_BOLD
+
+        row += 1
+
+    # Column widths
+    widths = [16, 16, 10, 13, 13, 12, 12, 10, 50]
+    for col_idx, width in enumerate(widths, start=1):
+        ws.column_dimensions[get_column_letter(col_idx)].width = width

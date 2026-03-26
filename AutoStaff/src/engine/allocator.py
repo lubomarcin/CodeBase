@@ -24,13 +24,19 @@ def allocate(project: ProjectInput) -> tuple[AllocationGrid, list[str]]:
     Algorithm (per team/phase estimate):
     1. Distribute effort proportionally across roles (weighted by count × max_fte).
     2. For each individual, fill months at max_fte first (prefer_full_fte=True)
-       or distribute evenly (prefer_full_fte=False).
+       or distribute evenly (prefer_full_fte=False).  Any remaining effort after
+       full months is spread as a uniform taper across the remaining phase months,
+       so allocation reduces gradually rather than dropping abruptly to zero.
     3. Apply MinAllocationRule to drop sub-threshold FTE values.
     4. Accumulate into the grid.
     5. Validate effort tolerance per (team, phase).
 
     After all estimates are processed:
     6. Validate MaxAllocationRule across the full grid.
+
+    Months are always allocated left-to-right (chronological order): a role
+    starts at full capacity at the beginning of a phase and tapers down toward
+    the end, producing natural ramp-down profiles.
 
     Returns:
         A tuple of (AllocationGrid, warnings) where warnings is a list of
@@ -63,31 +69,16 @@ def allocate(project: ProjectInput) -> tuple[AllocationGrid, list[str]]:
         for name in _person_names(role)
     }
 
-    # Determine the last phase (by timeline order) that each team is estimated for.
-    # Allocations in all earlier phases are right-aligned (person starts at the END
-    # of the phase) so that the overall allocation is continuous with no gaps.
-    # The last phase is left-aligned (person ends at the START of that phase).
-    phase_order: dict[str, int] = {
-        p.name: i for i, p in enumerate(project.timeline.phases)
-    }
-    team_last_phase: dict[str, str] = {}
-    for e in project.estimates:
-        if (e.team not in team_last_phase
-                or phase_order.get(e.phase, -1)
-                > phase_order.get(team_last_phase[e.team], -1)):
-            team_last_phase[e.team] = e.phase
-
     # --- main allocation loop ---
     for est in project.estimates:
         team = project.team_by_name(est.team)
         phase = project.phase_by_name(est.phase)
-        months = phase.months()
-        # Right-align non-last phases: reverse the month list so the distribution
-        # algorithm fills from the END of the phase, making the person start later
-        # and eliminating gaps at phase boundaries.
-        is_last_phase = (team_last_phase.get(est.team) == est.phase)
-        alloc_months = months if is_last_phase else list(reversed(months))
-        phase_months_set = set(months)
+        # Always allocate left-to-right: full FTE at the start of a phase,
+        # tapering down toward the end.  This produces natural ramp-down
+        # profiles (start strong, reduce over time) rather than forcing an
+        # artificial ramp-up just before the phase boundary.
+        alloc_months = phase.months()
+        phase_months_set = set(alloc_months)
         label = f"{est.team}/{est.phase}"
 
         # Total capacity weight for proportional distribution across roles
