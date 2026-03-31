@@ -131,7 +131,8 @@ class TestGridSheet:
         assert fte_val == pytest.approx(1.0, abs=0.05)
 
     def test_zero_fte_cells_are_empty(self, tmp_path):
-        # 2 months, effort only fills month 1 → month 2 should be empty
+        # First phase: 2 months, effort fills only 1 month → right-aligned ramp-up.
+        # Month 1 (2026-01, column 2) stays empty; month 2 (2026-02) gets the FTE.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[Phase(name="P1", duration_months=2)],
@@ -143,8 +144,8 @@ class TestGridSheet:
             r for r in range(3, ws.max_row + 1)
             if ws.cell(row=r, column=1).value == "Dev"
         )
-        # Column 3 = second month (2026-02)
-        assert ws.cell(row=dev_row, column=3).value in (None, 0, 0.0)
+        # Column 2 = first month (2026-01) — should be empty due to ramp-up
+        assert ws.cell(row=dev_row, column=2).value in (None, 0, 0.0)
 
     def test_multi_count_role_produces_separate_rows(self, tmp_path):
         project = make_project(

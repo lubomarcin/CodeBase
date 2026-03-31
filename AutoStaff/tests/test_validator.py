@@ -115,14 +115,15 @@ class TestMonthSummary:
         assert ms.total_pd == pytest.approx(ms.total_fte * WD)
 
     def test_empty_month_has_zero_fte(self):
-        # Phase has 2 months but only 1 month of effort
+        # First phase has 2 months but only 1 month of effort → right-aligned:
+        # month 1 (2026-01) stays 0; month 2 (2026-02) receives the full FTE.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[Phase(name="P1", duration_months=2)],
-            estimates=[est("P1", 20.0)],  # fills only month 1
+            estimates=[est("P1", 20.0)],  # fills only the last month (ramp-up)
         )
         _, report = run(project)
-        assert report.per_month_summary["2026-02"].total_fte == pytest.approx(0.0)
+        assert report.per_month_summary["2026-01"].total_fte == pytest.approx(0.0)
 
     def test_multi_role_fte_summed_per_month(self):
         # 2 Devs both at 1.0 in same month → total_fte = 2.0

@@ -36,9 +36,10 @@ def allocate(project: ProjectInput) -> tuple[AllocationGrid, list[str]]:
     After all estimates are processed:
     6. Validate MaxAllocationRule across the full grid.
 
-    Months are always allocated left-to-right (chronological order): a role
-    starts at full capacity at the beginning of a phase and tapers down toward
-    the end, producing natural ramp-down profiles.
+    The first phase uses right-aligned (ramp-up) allocation: effort is packed
+    into the latest months first so FTE builds toward the end of the phase
+    (0.0 → fractional → full).  All other phases use left-to-right (ramp-down):
+    full FTE at the start, tapering toward the end.
 
     Returns:
         A tuple of (AllocationGrid, warnings) where warnings is a list of
@@ -75,11 +76,13 @@ def allocate(project: ProjectInput) -> tuple[AllocationGrid, list[str]]:
     for est in project.estimates:
         team = project.team_by_name(est.team)
         phase = project.phase_by_name(est.phase)
-        # Always allocate left-to-right: full FTE at the start of a phase,
-        # tapering down toward the end.  This produces natural ramp-down
-        # profiles (start strong, reduce over time) rather than forcing an
-        # artificial ramp-up just before the phase boundary.
         alloc_months = phase.months()
+        # First phase: right-aligned (ramp-up) — reverse the month list so
+        # FullFtePreferenceRule fills the latest months first, producing a
+        # 0 → fractional → full FTE profile across the phase.
+        # All other phases: left-to-right (ramp-down, full FTE at start).
+        if phase.name == project.timeline.phases[0].name:
+            alloc_months = list(reversed(alloc_months))
         phase_months_set = set(alloc_months)
         label = f"{est.team}/{est.phase}"
 

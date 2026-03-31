@@ -170,21 +170,23 @@ class TestUnderCapacity:
         assert allocated == pytest.approx(1.0)   # 1 FTE across 2 months
         assert warnings == []
 
-    def test_fractional_remainder_placed_in_next_month(self):
-        # effort=30 PD → 1 full month at 1.0 + 0.5 FTE in month 2
+    def test_fractional_remainder_placed_in_first_month(self):
+        # effort=30 PD in first phase (2 months) → right-aligned ramp-up:
+        # 0.5 FTE in month 1 (fractional start), 1.0 FTE in month 2 (full peak).
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[Phase(name="P1", duration_months=2)],
             estimates=[est("P1", 30.0)],
         )
         grid, warnings = allocate(project)
-        assert grid.get("Dev", "2026-01") == pytest.approx(1.0)
-        assert grid.get("Dev", "2026-02") == pytest.approx(0.5)
+        assert grid.get("Dev", "2026-01") == pytest.approx(0.5)
+        assert grid.get("Dev", "2026-02") == pytest.approx(1.0)
         assert warnings == []
 
     def test_sub_threshold_remainder_absorbed_into_last_full_month(self):
-        # effort=21 PD → 1 full (20 PD) + 1 PD remainder = 0.05 FTE < threshold
-        # → absorbed into month 1: 1.0 + 0.05 = 1.05 FTE, month 2 stays 0
+        # effort=21 PD in first phase (2 months, right-aligned):
+        # → 1 full month (20 PD) placed at month 2; 1 PD remainder = 0.05 FTE < threshold
+        # → absorbed into the full month at month 2: 1.0 + 0.05 = 1.05 FTE; month 1 stays 0
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[Phase(name="P1", duration_months=2)],
@@ -192,8 +194,8 @@ class TestUnderCapacity:
             min_allocation=0.1,
         )
         grid, warnings = allocate(project)
-        assert grid.get("Dev", "2026-01") == pytest.approx(1.05)
-        assert grid.get("Dev", "2026-02") == pytest.approx(0.0)
+        assert grid.get("Dev", "2026-01") == pytest.approx(0.0)
+        assert grid.get("Dev", "2026-02") == pytest.approx(1.05)
         # Coverage: 21 PD allocated vs 21 estimated (no tolerance warning)
         assert not any("Team/P1" in w for w in warnings)
         # 1.05 > max_fte=1.0 is expected and intentional — absorption trades a tiny
@@ -460,13 +462,14 @@ class TestMultiPhase:
 # ---------------------------------------------------------------------------
 
 class TestContinuousAllocation:
-    """All phases are left-aligned: full FTE at the start of a phase, tapering
-    down toward the end.  This is the natural workload pattern — start at maximum
-    capacity, reduce as work completes, never ramp up just before a phase ends."""
+    """The first phase is right-aligned (ramp-up): effort is packed into the
+    latest months first, so FTE builds from 0 toward max_fte by phase end.
+    All other phases are left-aligned (ramp-down): full FTE at the start,
+    tapering down toward the end."""
 
-    def test_partial_phase_starts_at_full_fte(self):
-        # Phase 1 (2 months), effort=20 PD (1 full month).
-        # Person works month 1 at full FTE, finishes early; month 2 stays 0.
+    def test_partial_first_phase_peaks_at_end(self):
+        # First phase P1 (2 months), effort=20 PD (1 full month).
+        # Right-aligned: month 1 stays 0, month 2 reaches full FTE.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[
@@ -476,8 +479,8 @@ class TestContinuousAllocation:
             estimates=[est("P1", 20.0), est("P2", 20.0)],
         )
         grid, _ = allocate(project)
-        assert grid.get("Dev", "2026-01") == pytest.approx(1.0)   # P1 start — full
-        assert grid.get("Dev", "2026-02") == pytest.approx(0.0)   # P1 end — done early
+        assert grid.get("Dev", "2026-01") == pytest.approx(0.0)   # P1 start — ramping up
+        assert grid.get("Dev", "2026-02") == pytest.approx(1.0)   # P1 end — full peak
         assert grid.get("Dev", "2026-03") == pytest.approx(1.0)   # P2 start — full
 
     def test_fully_allocated_phase_all_months_at_max_fte(self):
@@ -494,9 +497,9 @@ class TestContinuousAllocation:
         for m in ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"]:
             assert grid.get("Dev", m) == pytest.approx(1.0)
 
-    def test_fractional_phase_taper_down(self):
-        # P1: 3 months, effort=30 PD → 1 full month (20 PD) + 10 PD remainder.
-        # Taper: 10/(2×20)=0.25 spread across the 2 later months — gradual wind-down.
+    def test_fractional_first_phase_ramps_up(self):
+        # P1 (first phase): 3 months, effort=30 PD → right-aligned ramp-up.
+        # 1 full month (20 PD) at the end + taper 10/(2×20)=0.25 in the two earlier months.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[
@@ -506,10 +509,10 @@ class TestContinuousAllocation:
             estimates=[est("P1", 30.0), est("P2", 20.0)],
         )
         grid, _ = allocate(project)
-        assert grid.get("Dev", "2026-01") == pytest.approx(1.0)   # P1 full start
-        assert grid.get("Dev", "2026-02") == pytest.approx(0.25)  # taper
-        assert grid.get("Dev", "2026-03") == pytest.approx(0.25)  # taper
-        assert grid.get("Dev", "2026-04") == pytest.approx(1.0)   # P2 full start
+        assert grid.get("Dev", "2026-01") == pytest.approx(0.25)  # P1 ramp start
+        assert grid.get("Dev", "2026-02") == pytest.approx(0.25)  # P1 ramp mid
+        assert grid.get("Dev", "2026-03") == pytest.approx(1.0)   # P1 full peak at end
+        assert grid.get("Dev", "2026-04") == pytest.approx(1.0)   # P2 full start (ramp-down)
 
     def test_taper_down_applies_to_any_phase_position(self):
         # The taper-down pattern applies regardless of whether the phase is first,
@@ -528,16 +531,17 @@ class TestContinuousAllocation:
         assert grid.get("Dev", "2026-03") == pytest.approx(0.25)  # taper
         assert grid.get("Dev", "2026-04") == pytest.approx(0.25)  # taper
 
-    def test_single_phase_starts_full_tapers_if_partial(self):
-        # Single phase, effort=20 PD in 2 months → full first month, zero second.
+    def test_single_phase_peaks_at_end(self):
+        # Single phase (= first phase), effort=20 PD in 2 months → right-aligned:
+        # month 1 stays 0, month 2 (the peak) reaches full FTE.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[Phase(name="P1", duration_months=2)],
             estimates=[est("P1", 20.0)],
         )
         grid, _ = allocate(project)
-        assert grid.get("Dev", "2026-01") == pytest.approx(1.0)
-        assert grid.get("Dev", "2026-02") == pytest.approx(0.0)
+        assert grid.get("Dev", "2026-01") == pytest.approx(0.0)
+        assert grid.get("Dev", "2026-02") == pytest.approx(1.0)
 
     def test_fully_allocated_phase_alignment_is_irrelevant(self):
         # When all months are filled at max_fte there is no taper — all months 1.0.

@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoStaff YAML Editor</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+  <style>
+    body { font-size: 0.9rem; }
+    .navbar-brand { font-weight: 700; letter-spacing: 0.03em; }
+
+    /* ── Tab content ── */
+    .tab-content { padding: 1.25rem 0; }
+
+    /* ── Config ── */
+    .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 2rem; }
+    @media (max-width: 700px) { .config-grid { grid-template-columns: 1fr; } }
+
+    /* ── Timeline phases table ── */
+    #phasesTable { width: auto; }
+    #phasesTable th, #phasesTable td { padding: 4px 8px; vertical-align: middle; }
+    #phasesTable input[data-field="name"] { width: 180px; }
+    #phasesTable input[data-field="duration_months"] { width: 80px; }
+
+    /* ── Teams ── */
+    .team-card { margin-bottom: 0.75rem; }
+    .team-card .card-header { display: flex; align-items: center; gap: 0.5rem; background: #e9ecef; padding: 0.4rem 0.75rem; }
+    .team-name-input { flex: 1; font-weight: 600; border: 1px solid transparent; background: transparent; font-size: 0.9rem; }
+    .team-name-input:focus { border-color: #86b7fe; background: #fff; border-radius: 4px; outline: none; box-shadow: 0 0 0 3px rgba(13,110,253,.15); }
+    .roles-table { width: auto; margin: 0; }
+    .roles-table th, .roles-table td { padding: 3px 8px; vertical-align: middle; }
+    .roles-table input[data-field="roleName"] { width: 200px; }
+    .roles-table input[data-field="maxFte"] { width: 70px; }
+    .roles-table input[data-field="count"] { width: 60px; }
+
+    /* ── Estimates matrix ── */
+    .estimates-wrapper { overflow: auto; max-height: 70vh; }
+    #estimatesTable { border-collapse: separate; border-spacing: 0; }
+    #estimatesTable th {
+      position: sticky; top: 0; z-index: 3;
+      background: #343a40; color: #fff;
+      padding: 5px 8px; font-size: 0.8rem; white-space: nowrap;
+      border-right: 1px solid #495057;
+    }
+    #estimatesTable th:first-child { left: 0; z-index: 4; }
+    #estimatesTable td { padding: 2px 4px; border-bottom: 1px solid #dee2e6; }
+    #estimatesTable td:first-child {
+      position: sticky; left: 0; z-index: 2;
+      background: #f8f9fa; font-weight: 500;
+      padding: 2px 8px; white-space: nowrap;
+      border-right: 2px solid #dee2e6;
+    }
+    .estimate-input {
+      width: 82px; border: 1px solid #dee2e6; border-radius: 4px;
+      padding: 2px 5px; font-size: 0.82rem; text-align: right;
+      background: #fff;
+    }
+    .estimate-input:focus { outline: none; border-color: #86b7fe; box-shadow: 0 0 0 2px rgba(13,110,253,.15); }
+    .totals-row td { font-weight: 700; background: #e8f0fe !important; color: #1a3a6e; border-top: 2px solid #b0c4e8; }
+    .totals-row td:first-child { background: #d0dcf8 !important; }
+    .row-total, .col-total, .grand-total { color: #1a56db; }
+    #estimatesTable tr:hover td { background: #f0f4ff; }
+    #estimatesTable tr:hover td:first-child { background: #e3eaff; }
+    .totals-row:hover td { background: #e8f0fe !important; }
+    .totals-row:hover td:first-child { background: #d0dcf8 !important; }
+
+    /* ── YAML preview ── */
+    #yamlPreviewContent {
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: 0.78rem; line-height: 1.5;
+      margin: 0; padding: 1rem;
+      white-space: pre; overflow: auto;
+      height: calc(100vh - 120px);
+      background: #1e1e2e; color: #cdd6f4;
+    }
+    .offcanvas { width: min(50vw, 700px) !important; }
+
+    /* ── Toasts ── */
+    #toastContainer { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 9999; }
+
+    /* ── Misc ── */
+    .btn-xs { padding: 1px 7px; font-size: 0.75rem; }
+    .section-tip { font-size: 0.78rem; color: #6c757d; }
+    .paste-hint { font-size: 0.75rem; color: #0d6efd; margin-top: 0.3rem; }
+    .no-data-msg { color: #adb5bd; font-style: italic; font-size: 0.85rem; padding: 1rem 0; }
+    input.is-invalid { border-color: #dc3545 !important; }
+  </style>
+</head>
+<body>
+
+<!-- ─────────────────────────── NAVBAR ─────────────────────────── -->
+<nav class="navbar navbar-dark bg-dark px-3 py-2">
+  <span class="navbar-brand mb-0 h1">AutoStaff YAML Editor</span>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-light btn-sm" id="loadBtn">&#8593; Load YAML</button>
+    <button class="btn btn-outline-info btn-sm" id="previewBtn">&#128065; Preview YAML</button>
+    <button class="btn btn-success btn-sm" id="exportBtn">&#8595; Export YAML</button>
+  </div>
+</nav>
+
+<!-- ─────────────────────────── MAIN TABS ─────────────────────────── -->
+<div class="container-fluid px-3">
+  <ul class="nav nav-tabs mt-2" id="mainTabs" role="tablist">
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-config">&#9881; Config</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-timeline">&#128197; Timeline</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-teams">&#128101; Teams</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-estimates">&#128202; Estimates</button></li>
+  </ul>
+
+  <div class="tab-content" id="mainTabContent">
+
+    <!-- ══════════════ TAB 1: CONFIG ══════════════ -->
+    <div class="tab-pane fade show active" id="tab-config" role="tabpanel">
+      <h6 class="text-muted mb-3">Allocation engine configuration (all fields optional — defaults shown)</h6>
+      <form id="configSection" novalidate>
+        <div class="config-grid">
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Working days per month</label>
+            <input type="number" class="form-control form-control-sm" id="cfg_working_days_per_month" step="0.5" min="1" value="18.5">
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Effort tolerance (%)</label>
+            <input type="number" class="form-control form-control-sm" id="cfg_effort_tolerance_pct" step="0.1" min="0" value="10.0">
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Min allocation (FTE)</label>
+            <input type="number" class="form-control form-control-sm" id="cfg_min_allocation" step="0.01" min="0" max="0.99" value="0.1">
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Lower bound (%)</label>
+            <input type="number" class="form-control form-control-sm" id="cfg_lower_bound_pct" step="0.1" min="0" value="1.0">
+          </div>
+          <div class="mb-2">
+            <label class="form-label fw-semibold">Upper bound (%)</label>
+            <input type="number" class="form-control form-control-sm" id="cfg_upper_bound_pct" step="0.1" min="0" value="10.0">
+          </div>
+          <div></div>
+          <div class="mb-2">
+            <div class="form-check">
+              <input type="checkbox" class="form-check-input" id="cfg_prefer_full_fte" checked>
+              <label class="form-check-label" for="cfg_prefer_full_fte">Prefer full FTE</label>
+            </div>
+            <div class="form-check">
+              <input type="checkbox" class="form-check-input" id="cfg_allow_parallel_phases">
+              <label class="form-check-label" for="cfg_allow_parallel_phases">Allow parallel phases</label>
+            </div>
+          </div>
+          <div class="mb-2">
+            <div class="form-check">
+              <input type="checkbox" class="form-check-input" id="cfg_capacity_adjustment_enabled">
+              <label class="form-check-label" for="cfg_capacity_adjustment_enabled">Capacity adjustment enabled</label>
+            </div>
+            <div class="form-check">
+              <input type="checkbox" class="form-check-input" id="cfg_enable_pre_allocation_adjustment">
+              <label class="form-check-label" for="cfg_enable_pre_allocation_adjustment">Pre-allocation adjustment</label>
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <!-- ══════════════ TAB 2: TIMELINE ══════════════ -->
+    <div class="tab-pane fade" id="tab-timeline" role="tabpanel">
+      <div class="d-flex align-items-center gap-4 mb-3">
+        <div>
+          <label class="form-label fw-semibold mb-0 me-2">Project start (YYYY-MM)</label>
+          <input type="text" class="form-control form-control-sm d-inline-block" id="timelineStart"
+            pattern="^\d{4}-\d{2}$" placeholder="2026-04" style="width:120px">
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <h6 class="mb-0">Phases</h6>
+        <button class="btn btn-sm btn-outline-primary" id="addPhaseBtn">+ Add Phase</button>
+      </div>
+      <p class="paste-hint">&#128203; Tip: select a cell and paste tab-separated rows from Excel (Name &#9; Duration)</p>
+
+      <table class="table table-bordered table-sm" id="phasesTable" style="width:auto">
+        <thead class="table-dark">
+          <tr>
+            <th>#</th>
+            <th>Phase Name</th>
+            <th>Duration (months)</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="phasesBody"></tbody>
+      </table>
+    </div>
+
+    <!-- ══════════════ TAB 3: TEAMS ══════════════ -->
+    <div class="tab-pane fade" id="tab-teams" role="tabpanel">
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <h6 class="mb-0">Teams &amp; Roles</h6>
+        <button class="btn btn-sm btn-outline-primary" id="addTeamBtn">+ Add Team</button>
+      </div>
+      <p class="paste-hint">&#128203; Tip: in a roles table, select a cell and paste tab-separated rows (Role Name &#9; Max FTE &#9; Count)</p>
+      <div id="teamsContainer"></div>
+    </div>
+
+    <!-- ══════════════ TAB 4: ESTIMATES ══════════════ -->
+    <div class="tab-pane fade" id="tab-estimates" role="tabpanel">
+      <div class="d-flex align-items-center gap-3 mb-2">
+        <h6 class="mb-0">Effort Estimates (person-days)</h6>
+        <span class="section-tip">Cells without values are omitted from the YAML output</span>
+      </div>
+      <p class="paste-hint">&#128203; Tip: select any cell and paste a 2D block from Excel (teams × phases)</p>
+      <div id="estimatesPlaceholder" class="no-data-msg">Define phases and teams first, then switch to this tab.</div>
+      <div class="estimates-wrapper" id="estimatesWrapper" style="display:none">
+        <table id="estimatesTable"></table>
+      </div>
+    </div>
+
+  </div><!-- /tab-content -->
+</div>
+
+<!-- ─────────────────────────── YAML PREVIEW OFFCANVAS ─────────────────────────── -->
+<div class="offcanvas offcanvas-end" tabindex="-1" id="yamlPreviewPanel">
+  <div class="offcanvas-header bg-dark text-white py-2">
+    <h6 class="offcanvas-title mb-0">YAML Preview</h6>
+    <div class="d-flex gap-2 align-items-center">
+      <button class="btn btn-sm btn-outline-light" id="copyYamlBtn">Copy</button>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    </div>
+  </div>
+  <div class="offcanvas-body p-0">
+    <pre id="yamlPreviewContent"></pre>
+  </div>
+</div>
+
+<!-- ─────────────────────────── LOAD YAML MODAL ─────────────────────────── -->
+<div class="modal fade" id="loadModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Load YAML Project</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Paste YAML text</label>
+          <textarea class="form-control font-monospace" id="yamlInput" rows="14"
+            placeholder="Paste your AutoStaff YAML here..."></textarea>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+          <span class="text-muted">— or —</span>
+          <label class="btn btn-outline-secondary btn-sm mb-0">
+            Choose .yaml file
+            <input type="file" id="yamlFileInput" accept=".yaml,.yml" style="display:none">
+          </label>
+          <span id="fileNameDisplay" class="text-muted small"></span>
+        </div>
+        <div id="loadError" class="alert alert-danger mt-3 d-none"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="confirmLoadBtn">Load Project</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ─────────────────────────── TOAST CONTAINER ─────────────────────────── -->
+<div id="toastContainer"></div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════════════════════ -->
+<script>
+(function () {
+  'use strict';
+
+  // ─────────────────── STATE ───────────────────
+  const state = {
+    config: {
+      working_days_per_month: 18.5,
+      effort_tolerance_pct: 10.0,
+      min_allocation: 0.1,
+      prefer_full_fte: true,
+      allow_parallel_phases: false,
+      capacity_adjustment_enabled: false,
+      enable_pre_allocation_adjustment: false,
+      lower_bound_pct: 1.0,
+      upper_bound_pct: 10.0
+    },
+    timeline: { start: '2026-04', phases: [] },
+    teams: [],
+    estimates: {}   // key: "TeamName::PhaseName" → number|""
+  };
+
+  // ─────────────────── UTILITIES ───────────────────
+  function estKey(team, phase) { return team + '::' + phase; }
+
+  function parseTsvBlock(text) {
+    return text.replace(/\r\n/g, '\n').replace(/\r/g, '\n')
+      .trim().split('\n').map(line => line.split('\t').map(c => c.trim()));
+  }
+
+  function showToast(msg, type = 'success') {
+    const id = 'toast_' + Date.now();
+    const bg = type === 'success' ? 'bg-success' : type === 'warning' ? 'bg-warning text-dark' : 'bg-danger';
+    const el = document.createElement('div');
+    el.innerHTML = `<div id="${id}" class="toast align-items-center text-white ${bg} border-0 mb-2" role="alert">
+      <div class="d-flex">
+        <div class="toast-body">${msg}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+      </div>
+    </div>`;
+    document.getElementById('toastContainer').appendChild(el.firstElementChild);
+    const t = new bootstrap.Toast(document.getElementById(id), { delay: 3500 });
+    t.show();
+    document.getElementById(id).addEventListener('hidden.bs.toast', () => document.getElementById(id)?.remove());
+  }
+
+  // ─────────────────── CONFIG ───────────────────
+  function readConfig() {
+    const n = id => parseFloat(document.getElementById(id)?.value) || 0;
+    const b = id => !!document.getElementById(id)?.checked;
+    state.config = {
+      working_days_per_month: n('cfg_working_days_per_month'),
+      effort_tolerance_pct:   n('cfg_effort_tolerance_pct'),
+      min_allocation:         n('cfg_min_allocation'),
+      prefer_full_fte:        b('cfg_prefer_full_fte'),
+      allow_parallel_phases:  b('cfg_allow_parallel_phases'),
+      capacity_adjustment_enabled:       b('cfg_capacity_adjustment_enabled'),
+      enable_pre_allocation_adjustment:  b('cfg_enable_pre_allocation_adjustment'),
+      lower_bound_pct: n('cfg_lower_bound_pct'),
+      upper_bound_pct: n('cfg_upper_bound_pct')
+    };
+  }
+
+  function renderConfig() {
+    const c = state.config;
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+    setVal('cfg_working_days_per_month', c.working_days_per_month);
+    setVal('cfg_effort_tolerance_pct',   c.effort_tolerance_pct);
+    setVal('cfg_min_allocation',         c.min_allocation);
+    setVal('cfg_lower_bound_pct',        c.lower_bound_pct);
+    setVal('cfg_upper_bound_pct',        c.upper_bound_pct);
+    setChk('cfg_prefer_full_fte',                    c.prefer_full_fte);
+    setChk('cfg_allow_parallel_phases',              c.allow_parallel_phases);
+    setChk('cfg_capacity_adjustment_enabled',        c.capacity_adjustment_enabled);
+    setChk('cfg_enable_pre_allocation_adjustment',   c.enable_pre_allocation_adjustment);
+  }
+
+  // ─────────────────── TIMELINE ───────────────────
+  function readTimeline() {
+    const startEl = document.getElementById('timelineStart');
+    state.timeline.start = (startEl?.value || '2026-04').trim();
+    const rows = document.querySelectorAll('#phasesBody tr');
+    state.timeline.phases = [];
+    rows.forEach(row => {
+      const name = row.querySelector('input[data-field="name"]')?.value.trim() || '';
+      const dur  = parseInt(row.querySelector('input[data-field="duration_months"]')?.value) || 1;
+      if (name) state.timeline.phases.push({ name, duration_months: dur });
+    });
+  }
+
+  function renderTimeline() {
+    const startEl = document.getElementById('timelineStart');
+    if (startEl) startEl.value = state.timeline.start;
+    renderPhasesTable();
+  }
+
+  function renderPhasesTable() {
+    const tbody = document.getElementById('phasesBody');
+    tbody.innerHTML = '';
+    state.timeline.phases.forEach((ph, i) => {
+      tbody.appendChild(makePhaseRow(i, ph.name, ph.duration_months));
+    });
+  }
+
+  function makePhaseRow(i, name = '', dur = 1) {
+    const tr = document.createElement('tr');
+    tr.dataset.phaseIndex = i;
+    tr.innerHTML = `
+      <td class="text-muted" style="min-width:24px">${i + 1}</td>
+      <td><input class="form-control form-control-sm" data-field="name"
+           data-original-name="${escAttr(name)}" value="${escAttr(name)}" placeholder="Phase name"></td>
+      <td><input class="form-control form-control-sm" type="number" data-field="duration_months"
+           min="1" step="1" value="${dur}"></td>
+      <td><button class="btn btn-xs btn-outline-danger remove-phase-btn" title="Remove phase">&times;</button></td>`;
+    return tr;
+  }
+
+  function renumberPhaseRows() {
+    document.querySelectorAll('#phasesBody tr').forEach((tr, i) => {
+      tr.dataset.phaseIndex = i;
+      const numCell = tr.cells[0];
+      if (numCell) numCell.textContent = i + 1;
+    });
+  }
+
+  // ─────────────────── TEAMS ───────────────────
+  function readTeams() {
+    state.teams = [];
+    document.querySelectorAll('#teamsContainer .team-card').forEach(card => {
+      const teamName = card.querySelector('.team-name-input')?.value.trim() || '';
+      if (!teamName) return;
+      const roles = [];
+      card.querySelectorAll('tbody tr').forEach(row => {
+        const roleName = row.querySelector('input[data-field="roleName"]')?.value.trim() || '';
+        const maxFte   = parseFloat(row.querySelector('input[data-field="maxFte"]')?.value) || 1.0;
+        const count    = parseInt(row.querySelector('input[data-field="count"]')?.value) || 1;
+        if (roleName) roles.push({ name: roleName, max_fte: maxFte, count });
+      });
+      state.teams.push({ name: teamName, roles });
+    });
+  }
+
+  function renderTeams() {
+    const container = document.getElementById('teamsContainer');
+    container.innerHTML = '';
+    if (state.teams.length === 0) {
+      container.innerHTML = '<p class="no-data-msg">No teams defined. Click "+ Add Team" to start.</p>';
+      return;
+    }
+    state.teams.forEach((team, ti) => {
+      container.appendChild(makeTeamCard(ti, team));
+    });
+  }
+
+  function makeTeamCard(ti, team) {
+    const card = document.createElement('div');
+    card.className = 'card team-card';
+    card.dataset.teamIndex = ti;
+
+    const header = document.createElement('div');
+    header.className = 'card-header';
+    header.innerHTML = `
+      <span class="text-muted small me-1">Team:</span>
+      <input class="team-name-input form-control-sm" type="text"
+             data-original-name="${escAttr(team.name)}" value="${escAttr(team.name)}" placeholder="Team name">
+      <button class="btn btn-xs btn-outline-danger ms-auto remove-team-btn" title="Remove team">&times; Remove</button>`;
+    card.appendChild(header);
+
+    const body = document.createElement('div');
+    body.className = 'card-body py-2';
+
+    const rolesHtml = team.roles.map((r, ri) => makeRoleRowHtml(ri, r.name, r.max_fte, r.count)).join('');
+    body.innerHTML = `
+      <table class="table table-sm table-bordered roles-table mb-1">
+        <thead class="table-secondary">
+          <tr><th>Role Name</th><th>Max FTE</th><th>Count</th><th></th></tr>
+        </thead>
+        <tbody>${rolesHtml}</tbody>
+      </table>
+      <button class="btn btn-xs btn-outline-secondary add-role-btn mt-1">+ Add Role</button>
+      <span class="paste-hint ms-2">paste Tab-separated rows here</span>`;
+    card.appendChild(body);
+    return card;
+  }
+
+  function makeRoleRowHtml(ri, name = '', maxFte = 1.0, count = 1) {
+    return `<tr data-role-index="${ri}">
+      <td><input class="form-control form-control-sm" data-field="roleName" value="${escAttr(name)}" placeholder="Role name"></td>
+      <td><input class="form-control form-control-sm" type="number" data-field="maxFte"
+           min="0.01" max="1" step="0.01" value="${maxFte}"></td>
+      <td><input class="form-control form-control-sm" type="number" data-field="count"
+           min="1" step="1" value="${count}"></td>
+      <td><button class="btn btn-xs btn-outline-danger remove-role-btn" title="Remove role">&times;</button></td>
+    </tr>`;
+  }
+
+  // ─────────────────── ESTIMATES MATRIX ───────────────────
+  function readEstimates() {
+    document.querySelectorAll('.estimate-input').forEach(input => {
+      const key = estKey(input.dataset.team, input.dataset.phase);
+      const v = input.value.trim();
+      if (v !== '') state.estimates[key] = parseFloat(v);
+      else delete state.estimates[key];
+    });
+  }
+
+  function rebuildEstimatesMatrix() {
+    readEstimates();
+    // prune orphan keys
+    const teamSet  = new Set(state.teams.map(t => t.name));
+    const phaseSet = new Set(state.timeline.phases.map(p => p.name));
+    for (const key of Object.keys(state.estimates)) {
+      const sep = key.indexOf('::');
+      const t = key.slice(0, sep), p = key.slice(sep + 2);
+      if (!teamSet.has(t) || !phaseSet.has(p)) delete state.estimates[key];
+    }
+    renderEstimatesMatrix();
+  }
+
+  function renderEstimatesMatrix() {
+    const wrapper     = document.getElementById('estimatesWrapper');
+    const placeholder = document.getElementById('estimatesPlaceholder');
+    const teams  = state.teams;
+    const phases = state.timeline.phases;
+
+    if (teams.length === 0 || phases.length === 0) {
+      wrapper.style.display = 'none';
+      placeholder.style.display = '';
+      placeholder.textContent = teams.length === 0 && phases.length === 0
+        ? 'Define phases and teams first, then switch to this tab.'
+        : teams.length === 0 ? 'No teams defined yet.' : 'No phases defined yet.';
+      return;
+    }
+
+    placeholder.style.display = 'none';
+    wrapper.style.display = '';
+
+    const table = document.getElementById('estimatesTable');
+
+    // Build header
+    let html = '<thead><tr><th>Team \\ Phase</th>';
+    phases.forEach((ph, ci) => {
+      html += `<th data-col-index="${ci}">${escHtml(ph.name)}<br><small class="fw-normal">${ph.duration_months}m</small></th>`;
+    });
+    html += '<th>Total PD</th></tr></thead>';
+
+    // Build body
+    html += '<tbody>';
+    teams.forEach((team, ri) => {
+      html += `<tr data-row-index="${ri}"><td>${escHtml(team.name)}</td>`;
+      phases.forEach((ph, ci) => {
+        const key = estKey(team.name, ph.name);
+        const val = state.estimates[key] != null ? state.estimates[key] : '';
+        html += `<td><input class="estimate-input" type="number" min="0" step="any"
+          data-team="${escAttr(team.name)}" data-phase="${escAttr(ph.name)}"
+          data-row-index="${ri}" data-col-index="${ci}"
+          value="${val}" placeholder="0"></td>`;
+      });
+      html += '<td class="row-total text-end fw-bold">0</td></tr>';
+    });
+    html += '</tbody>';
+
+    // Footer totals
+    html += '<tfoot><tr class="totals-row"><td>&#931; Total PD</td>';
+    phases.forEach(() => html += '<td class="col-total text-end">0</td>');
+    html += '<td class="grand-total text-end">0</td></tr></tfoot>';
+
+    table.innerHTML = html;
+    updateTotals();
+  }
+
+  function updateTotals() {
+    const phases = state.timeline.phases;
+    const colTotals = new Array(phases.length).fill(0);
+    let grandTotal = 0;
+
+    document.querySelectorAll('#estimatesTable tbody tr').forEach(row => {
+      let rowTotal = 0;
+      row.querySelectorAll('.estimate-input').forEach((inp, ci) => {
+        const v = parseFloat(inp.value) || 0;
+        rowTotal += v;
+        colTotals[ci] += v;
+      });
+      grandTotal += rowTotal;
+      const rt = row.querySelector('.row-total');
+      if (rt) rt.textContent = rowTotal % 1 === 0 ? rowTotal : rowTotal.toFixed(1);
+    });
+
+    document.querySelectorAll('#estimatesTable tfoot .col-total').forEach((td, i) => {
+      td.textContent = colTotals[i] % 1 === 0 ? colTotals[i] : colTotals[i].toFixed(1);
+    });
+    const gt = document.querySelector('#estimatesTable tfoot .grand-total');
+    if (gt) gt.textContent = grandTotal % 1 === 0 ? grandTotal : grandTotal.toFixed(1);
+  }
+
+  // ─────────────────── YAML BUILD ───────────────────
+  function buildYamlObject() {
+    readConfig();
+    readTimeline();
+    readTeams();
+    readEstimates();
+
+    const estimatesArr = [];
+    state.teams.forEach(team => {
+      state.timeline.phases.forEach(ph => {
+        const key = estKey(team.name, ph.name);
+        const val = state.estimates[key];
+        if (val != null && val !== '' && !isNaN(val)) {
+          estimatesArr.push({ team: team.name, phase: ph.name, effort_pd: parseFloat(val) });
+        }
+      });
+    });
+
+    return {
+      config: { ...state.config },
+      timeline: {
+        start: state.timeline.start,
+        phases: state.timeline.phases.map(p => ({ name: p.name, duration_months: parseInt(p.duration_months) || 1 }))
+      },
+      teams: state.teams.map(t => ({
+        name: t.name,
+        roles: t.roles.map(r => ({ name: r.name, max_fte: parseFloat(r.max_fte), count: parseInt(r.count) }))
+      })),
+      estimates: estimatesArr
+    };
+  }
+
+  function generateYaml() {
+    const obj = buildYamlObject();
+    let yaml = jsyaml.dump(obj, { indent: 2, lineWidth: -1, noRefs: true, quotingType: '"' });
+    // Ensure timeline.start is always quoted (e.g. "2026-04" not 2026-04)
+    yaml = yaml.replace(/^(\s*start:\s*)(\d{4}-\d{2})(\s*$)/m, '$1"$2"$3');
+    return yaml;
+  }
+
+  function exportYaml() {
+    const yaml = generateYaml();
+    const blob = new Blob([yaml], { type: 'text/yaml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'project.yaml';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(a.href);
+    showToast('YAML exported as project.yaml');
+  }
+
+  // ─────────────────── YAML LOAD ───────────────────
+  function processYamlString(str) {
+    let raw;
+    try { raw = jsyaml.load(str); }
+    catch (e) { return { error: 'YAML parse error: ' + e.message }; }
+    if (!raw || typeof raw !== 'object') return { error: 'YAML must be a mapping at the top level.' };
+    return { ok: raw };
+  }
+
+  function populateStateFromObject(raw) {
+    const c = raw.config || {};
+    state.config = {
+      working_days_per_month:          c.working_days_per_month          ?? 18.5,
+      effort_tolerance_pct:            c.effort_tolerance_pct            ?? 10.0,
+      min_allocation:                  c.min_allocation                  ?? 0.1,
+      prefer_full_fte:                 c.prefer_full_fte                 ?? true,
+      allow_parallel_phases:           c.allow_parallel_phases           ?? false,
+      capacity_adjustment_enabled:     c.capacity_adjustment_enabled     ?? false,
+      enable_pre_allocation_adjustment:c.enable_pre_allocation_adjustment?? false,
+      lower_bound_pct:                 c.lower_bound_pct                 ?? 1.0,
+      upper_bound_pct:                 c.upper_bound_pct                 ?? 10.0
+    };
+
+    const tl = raw.timeline || {};
+    state.timeline = {
+      start: String(tl.start || '2026-04'),
+      phases: (tl.phases || []).map(p => ({ name: String(p.name || ''), duration_months: parseInt(p.duration_months) || 1 }))
+    };
+
+    state.teams = (raw.teams || []).map(t => ({
+      name: String(t.name || ''),
+      roles: (t.roles || []).map(r => ({
+        name: String(r.name || ''),
+        max_fte: parseFloat(r.max_fte) || 1.0,
+        count: parseInt(r.count) || 1
+      }))
+    }));
+
+    const teamSet  = new Set(state.teams.map(t => t.name));
+    const phaseSet = new Set(state.timeline.phases.map(p => p.name));
+    state.estimates = {};
+    let skipped = 0;
+    (raw.estimates || []).forEach(e => {
+      if (teamSet.has(e.team) && phaseSet.has(e.phase)) {
+        state.estimates[estKey(e.team, e.phase)] = parseFloat(e.effort_pd) || 0;
+      } else { skipped++; }
+    });
+
+    renderConfig();
+    renderTimeline();
+    renderTeams();
+    renderEstimatesMatrix();
+
+    if (skipped > 0) showToast(`${skipped} estimate(s) skipped (unknown team or phase references).`, 'warning');
+  }
+
+  // ─────────────────── PASTE HANDLING ───────────────────
+  function onPhasePaste(e) {
+    const target = e.target.closest('tr');
+    if (!target) return;
+    e.preventDefault();
+    const text = e.clipboardData.getData('text/plain');
+    const rows = parseTsvBlock(text);
+    const tbody = document.getElementById('phasesBody');
+    let startIdx = parseInt(target.dataset.phaseIndex) || 0;
+
+    rows.forEach((cols, offset) => {
+      const rowIdx = startIdx + offset;
+      let tr = tbody.querySelector(`tr[data-phase-index="${rowIdx}"]`);
+      if (!tr) {
+        tr = makePhaseRow(rowIdx);
+        tbody.appendChild(tr);
+      }
+      const nameInput = tr.querySelector('input[data-field="name"]');
+      const durInput  = tr.querySelector('input[data-field="duration_months"]');
+      if (cols[0] != null && cols[0] !== '') {
+        nameInput.value = cols[0];
+        nameInput.dataset.originalName = cols[0];
+      }
+      if (cols[1] != null && cols[1] !== '') {
+        const d = parseInt(cols[1]);
+        if (!isNaN(d) && d > 0) durInput.value = d;
+      }
+    });
+
+    renumberPhaseRows();
+    readTimeline();
+    rebuildEstimatesMatrix();
+  }
+
+  function onRolesPaste(e, tbody) {
+    const targetRow = e.target.closest('tr');
+    if (!targetRow) return;
+    e.preventDefault();
+    const text = e.clipboardData.getData('text/plain');
+    const rows = parseTsvBlock(text);
+    let startIdx = parseInt(targetRow.dataset.roleIndex) || 0;
+
+    const card = tbody.closest('.team-card');
+    rows.forEach((cols, offset) => {
+      const rowIdx = startIdx + offset;
+      let tr = tbody.querySelector(`tr[data-role-index="${rowIdx}"]`);
+      if (!tr) {
+        const newHtml = makeRoleRowHtml(rowIdx);
+        const tmp = document.createElement('tbody');
+        tmp.innerHTML = newHtml;
+        tr = tmp.firstElementChild;
+        tbody.appendChild(tr);
+      }
+      if (cols[0] != null && cols[0] !== '') tr.querySelector('input[data-field="roleName"]').value = cols[0];
+      if (cols[1] != null && cols[1] !== '') {
+        const f = parseFloat(cols[1]);
+        if (!isNaN(f)) tr.querySelector('input[data-field="maxFte"]').value = Math.min(1, Math.max(0.01, f));
+      }
+      if (cols[2] != null && cols[2] !== '') {
+        const n = parseInt(cols[2]);
+        if (!isNaN(n) && n > 0) tr.querySelector('input[data-field="count"]').value = n;
+      }
+    });
+
+    readTeams();
+    rebuildEstimatesMatrix();
+  }
+
+  function onEstimatePaste(e) {
+    const target = e.target;
+    if (!target.classList.contains('estimate-input')) return;
+    e.preventDefault();
+    const text = e.clipboardData.getData('text/plain');
+    const rows = parseTsvBlock(text);
+
+    const startRow = parseInt(target.dataset.rowIndex);
+    const startCol = parseInt(target.dataset.colIndex);
+    const phases   = state.timeline.phases;
+    const teams    = state.teams;
+
+    const allInputs = {};
+    document.querySelectorAll('.estimate-input').forEach(inp => {
+      allInputs[inp.dataset.rowIndex + ',' + inp.dataset.colIndex] = inp;
+    });
+
+    rows.forEach((cols, rowOffset) => {
+      const ri = startRow + rowOffset;
+      if (ri >= teams.length) return;
+      cols.forEach((val, colOffset) => {
+        const ci = startCol + colOffset;
+        if (ci >= phases.length) return;
+        const inp = allInputs[ri + ',' + ci];
+        if (!inp) return;
+        const num = parseFloat(val.replace(',', '.'));
+        if (!isNaN(num) && num >= 0) {
+          inp.value = num;
+          state.estimates[estKey(inp.dataset.team, inp.dataset.phase)] = num;
+        } else if (val === '' || val === '-') {
+          inp.value = '';
+          delete state.estimates[estKey(inp.dataset.team, inp.dataset.phase)];
+        }
+      });
+    });
+    updateTotals();
+  }
+
+  // ─────────────────── RENAME PRESERVATION ───────────────────
+  function onPhaseRename(input) {
+    const oldName = input.dataset.originalName;
+    const newName = input.value.trim();
+    if (!oldName || oldName === newName) return;
+    const updated = {};
+    for (const [key, val] of Object.entries(state.estimates)) {
+      const sep = key.indexOf('::');
+      const t = key.slice(0, sep), p = key.slice(sep + 2);
+      updated[estKey(t, p === oldName ? newName : p)] = val;
+    }
+    state.estimates = updated;
+    input.dataset.originalName = newName;
+  }
+
+  function onTeamRename(input) {
+    const oldName = input.dataset.originalName;
+    const newName = input.value.trim();
+    if (!oldName || oldName === newName) return;
+    const updated = {};
+    for (const [key, val] of Object.entries(state.estimates)) {
+      const sep = key.indexOf('::');
+      const t = key.slice(0, sep), p = key.slice(sep + 2);
+      updated[estKey(t === oldName ? newName : t, p)] = val;
+    }
+    state.estimates = updated;
+    input.dataset.originalName = newName;
+  }
+
+  // ─────────────────── ESCAPE HELPERS ───────────────────
+  function escHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function escAttr(s) { return String(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+  // ─────────────────── EVENT WIRING ───────────────────
+  document.addEventListener('DOMContentLoaded', function () {
+
+    // ── Config ──
+    document.getElementById('configSection').addEventListener('change', readConfig);
+
+    // ── Timeline: start date ──
+    document.getElementById('timelineStart').addEventListener('change', function () {
+      const val = this.value.trim();
+      this.classList.toggle('is-invalid', !/^\d{4}-\d{2}$/.test(val));
+      state.timeline.start = val;
+    });
+
+    // ── Timeline: phases table delegation ──
+    const phasesBody = document.getElementById('phasesBody');
+    phasesBody.addEventListener('change', function (e) {
+      const input = e.target.closest('input');
+      if (!input) return;
+      if (input.dataset.field === 'name') {
+        onPhaseRename(input);
+        readTimeline();
+        rebuildEstimatesMatrix();
+      } else if (input.dataset.field === 'duration_months') {
+        readTimeline();
+        // no matrix rebuild needed for duration change (column headers show duration)
+        // but we do want to refresh column headers
+        const el = document.querySelectorAll('#estimatesTable thead th');
+        if (el.length > 1) {
+          // refresh phase duration in header
+          state.timeline.phases.forEach((ph, i) => {
+            const th = document.querySelector(`#estimatesTable thead th[data-col-index="${i}"]`);
+            if (th) th.innerHTML = `${escHtml(ph.name)}<br><small class="fw-normal">${ph.duration_months}m</small>`;
+          });
+        }
+      }
+    });
+    phasesBody.addEventListener('paste', onPhasePaste);
+    phasesBody.addEventListener('click', function (e) {
+      if (!e.target.classList.contains('remove-phase-btn')) return;
+      const row = e.target.closest('tr');
+      if (!row) return;
+      const idx = parseInt(row.dataset.phaseIndex);
+      readTimeline();
+      state.timeline.phases.splice(idx, 1);
+      renderPhasesTable();
+      rebuildEstimatesMatrix();
+    });
+
+    document.getElementById('addPhaseBtn').addEventListener('click', function () {
+      readTimeline();
+      state.timeline.phases.push({ name: '', duration_months: 1 });
+      renderPhasesTable();
+      // focus the new row's name input
+      const rows = document.querySelectorAll('#phasesBody tr');
+      if (rows.length) rows[rows.length - 1].querySelector('input[data-field="name"]')?.focus();
+    });
+
+    // ── Teams container delegation ──
+    const teamsContainer = document.getElementById('teamsContainer');
+    teamsContainer.addEventListener('change', function (e) {
+      const input = e.target;
+      if (input.classList.contains('team-name-input')) {
+        onTeamRename(input);
+        readTeams();
+        rebuildEstimatesMatrix();
+      } else if (input.closest('.roles-table')) {
+        readTeams();
+        rebuildEstimatesMatrix();
+      }
+    });
+    teamsContainer.addEventListener('paste', function (e) {
+      const tbody = e.target.closest('.roles-table tbody');
+      if (tbody) onRolesPaste(e, tbody);
+    });
+    teamsContainer.addEventListener('click', function (e) {
+      if (e.target.classList.contains('remove-team-btn')) {
+        const card = e.target.closest('.team-card');
+        if (!card) return;
+        readTeams();
+        const ti = parseInt(card.dataset.teamIndex);
+        state.teams.splice(ti, 1);
+        renderTeams();
+        rebuildEstimatesMatrix();
+      } else if (e.target.classList.contains('remove-role-btn')) {
+        const row = e.target.closest('tr');
+        const card = e.target.closest('.team-card');
+        if (!row || !card) return;
+        readTeams();
+        const ti = parseInt(card.dataset.teamIndex);
+        const ri = parseInt(row.dataset.roleIndex);
+        if (state.teams[ti]) {
+          state.teams[ti].roles.splice(ri, 1);
+          renderTeams();
+          rebuildEstimatesMatrix();
+        }
+      } else if (e.target.classList.contains('add-role-btn')) {
+        const card = e.target.closest('.team-card');
+        if (!card) return;
+        readTeams();
+        const ti = parseInt(card.dataset.teamIndex);
+        if (state.teams[ti]) {
+          state.teams[ti].roles.push({ name: '', max_fte: 1.0, count: 1 });
+          renderTeams();
+          // focus new role input
+          const newCard = document.querySelector(`.team-card[data-team-index="${ti}"]`);
+          if (newCard) {
+            const rows = newCard.querySelectorAll('.roles-table tbody tr');
+            if (rows.length) rows[rows.length - 1].querySelector('input[data-field="roleName"]')?.focus();
+          }
+        }
+      }
+    });
+
+    document.getElementById('addTeamBtn').addEventListener('click', function () {
+      readTeams();
+      state.teams.push({ name: '', roles: [{ name: '', max_fte: 1.0, count: 1 }] });
+      renderTeams();
+      // focus new team name
+      const cards = document.querySelectorAll('.team-card');
+      if (cards.length) cards[cards.length - 1].querySelector('.team-name-input')?.focus();
+    });
+
+    // ── Estimates: live input + paste ──
+    document.getElementById('estimatesTable').addEventListener('input', function (e) {
+      if (e.target.classList.contains('estimate-input')) updateTotals();
+    });
+    document.getElementById('estimatesTable').addEventListener('paste', onEstimatePaste);
+
+    // ── Sync estimates tab when activated ──
+    document.querySelector('[data-bs-target="#tab-estimates"]').addEventListener('shown.bs.tab', function () {
+      readTimeline();
+      readTeams();
+      rebuildEstimatesMatrix();
+    });
+
+    // ── Toolbar buttons ──
+    document.getElementById('exportBtn').addEventListener('click', exportYaml);
+
+    document.getElementById('previewBtn').addEventListener('click', function () {
+      const yaml = generateYaml();
+      document.getElementById('yamlPreviewContent').textContent = yaml;
+      bootstrap.Offcanvas.getOrCreateInstance(document.getElementById('yamlPreviewPanel')).show();
+    });
+
+    document.getElementById('copyYamlBtn').addEventListener('click', function () {
+      const text = document.getElementById('yamlPreviewContent').textContent;
+      navigator.clipboard.writeText(text).then(() => showToast('YAML copied to clipboard'))
+        .catch(() => {
+          // fallback
+          const ta = document.createElement('textarea');
+          ta.value = text; document.body.appendChild(ta);
+          ta.select(); document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('YAML copied to clipboard');
+        });
+    });
+
+    document.getElementById('loadBtn').addEventListener('click', function () {
+      document.getElementById('yamlInput').value = '';
+      document.getElementById('fileNameDisplay').textContent = '';
+      document.getElementById('loadError').classList.add('d-none');
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('loadModal')).show();
+    });
+
+    document.getElementById('yamlFileInput').addEventListener('change', function () {
+      const file = this.files[0];
+      if (!file) return;
+      document.getElementById('fileNameDisplay').textContent = file.name;
+      const reader = new FileReader();
+      reader.onload = e => { document.getElementById('yamlInput').value = e.target.result; };
+      reader.readAsText(file);
+    });
+
+    document.getElementById('confirmLoadBtn').addEventListener('click', function () {
+      const str = document.getElementById('yamlInput').value.trim();
+      if (!str) { showToast('Nothing to load — paste YAML or choose a file.', 'warning'); return; }
+      const result = processYamlString(str);
+      if (result.error) {
+        const errEl = document.getElementById('loadError');
+        errEl.textContent = result.error;
+        errEl.classList.remove('d-none');
+        return;
+      }
+      bootstrap.Modal.getInstance(document.getElementById('loadModal')).hide();
+      populateStateFromObject(result.ok);
+      showToast('Project loaded successfully.');
+    });
+
+    // ── Initialize with empty tables ──
+    renderPhasesTable();
+    renderTeams();
+    renderEstimatesMatrix();
+  });
+
+})();
+</script>
+</body>
+</html>

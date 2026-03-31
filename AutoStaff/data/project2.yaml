@@ -1,0 +1,139 @@
+config:
+  working_days_per_month: 18.5
+  effort_tolerance_pct: 10
+  min_allocation: 0.5
+  prefer_full_fte: true
+  allow_parallel_phases: false
+  capacity_adjustment_enabled: true
+  enable_pre_allocation_adjustment: true
+  lower_bound_pct: 1
+  upper_bound_pct: 10
+timeline:
+  start: "2026-04"
+  phases:
+    - name: Analysis
+      duration_months: 1
+    - name: Design
+      duration_months: 2
+    - name: Build
+      duration_months: 5
+    - name: Test
+      duration_months: 4
+    - name: Deploy
+      duration_months: 1
+    - name: Hypercare
+      duration_months: 3
+teams:
+  - name: PMO
+    roles:
+      - name: Project Manager
+        max_fte: 1
+        count: 1
+  - name: Front End
+    roles:
+      - name: FE Developer
+        max_fte: 1
+        count: 1
+  - name: Back End
+    roles:
+      - name: BE Developer
+        max_fte: 1
+        count: 1
+  - name: Data
+    roles:
+      - name: Data Anlysit
+        max_fte: 1
+        count: 1
+  - name: Testing
+    roles:
+      - name: Test Lead
+        max_fte: 1
+        count: 1
+      - name: Tester
+        max_fte: 1
+        count: 1
+estimates:
+  - team: PMO
+    phase: Analysis
+    effort_pd: 40
+  - team: PMO
+    phase: Design
+    effort_pd: 80
+  - team: PMO
+    phase: Build
+    effort_pd: 200
+  - team: PMO
+    phase: Test
+    effort_pd: 80
+  - team: PMO
+    phase: Deploy
+    effort_pd: 20
+  - team: PMO
+    phase: Hypercare
+    effort_pd: 60
+  - team: Front End
+    phase: Analysis
+    effort_pd: 40
+  - team: Front End
+    phase: Design
+    effort_pd: 120
+  - team: Front End
+    phase: Build
+    effort_pd: 240
+  - team: Front End
+    phase: Test
+    effort_pd: 100
+  - team: Front End
+    phase: Deploy
+    effort_pd: 40
+  - team: Front End
+    phase: Hypercare
+    effort_pd: 90
+  - team: Back End
+    phase: Analysis
+    effort_pd: 45
+  - team: Back End
+    phase: Design
+    effort_pd: 156
+  - team: Back End
+    phase: Build
+    effort_pd: 400
+  - team: Back End
+    phase: Test
+    effort_pd: 250
+  - team: Back End
+    phase: Deploy
+    effort_pd: 80
+  - team: Back End
+    phase: Hypercare
+    effort_pd: 90
+  - team: Data
+    phase: Analysis
+    effort_pd: 35
+  - team: Data
+    phase: Design
+    effort_pd: 184
+  - team: Data
+    phase: Build
+    effort_pd: 360
+  - team: Data
+    phase: Test
+    effort_pd: 180
+  - team: Data
+    phase: Deploy
+    effort_pd: 40
+  - team: Data
+    phase: Hypercare
+    effort_pd: 90
+  - team: Testing
+    phase: Build
+    effort_pd: 30
+  - team: Testing
+    phase: Test
+    effort_pd: 550
+  - team: Testing
+    phase: Deploy
+    effort_pd: 30
+  - team: Testing
+    phase: Hypercare
+    effort_pd: 90
