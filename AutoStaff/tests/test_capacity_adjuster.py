@@ -396,18 +396,46 @@ class TestBestEffort:
         for adj in s.adjustments:
             assert adj.recommended_max_fte <= 1.0
 
-    def test_achievable_flag_reflects_whether_bounds_are_met(self):
-        # When 1 person at 1.0 FTE, over by exactly 10% → should be achievable via max_fte
+    def test_achievable_flag_true_when_estimate_coverable(self):
+        # count=1, capacity=20, estimate=15, upper_bound=10%
+        # Count cannot go below 1; capacity stays above target_high (+33%).
+        # achievable=True because the team CAN cover the estimate — the allocator
+        # assigns only 15 PD regardless of the spare capacity headroom.
+        # max_fte is NOT reduced: sequential packing handles the partial allocation.
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[Phase(name="P1", duration_months=1)],
-            estimates=[est("P1", 15.0)],   # capacity=20, +33% over → use max_fte
+            estimates=[est("P1", 15.0)],
         )
         adjuster = CapacityAdjuster(make_config(upper_bound_pct=10.0))
         summaries = adjuster.recommend_adjustments(project)
         s = summaries[0]
-        if s.adjustment_achievable:
-            assert -1.0 <= s.recommended_delta_pct <= 10.0
+        assert s.within_tolerance is False            # capacity exceeds upper bound
+        assert s.adjustment_achievable is True        # estimate IS coverable
+        assert s.adjustments == []                    # count can't go lower; no change made
+        # recommended_delta reflects true over-capacity (not forced within bounds)
+        assert s.recommended_delta_pct == pytest.approx(s.original_delta_pct)
+
+    def test_over_capacity_after_ceiling_preserves_max_fte(self):
+        # estimate=32 PD, capacity=20 PD (1 person × 1.0 FTE × 1 month × 20 WD).
+        # Phase 1: ceil(31.36/20) = 2 people → new_capacity=40 PD > target_high=35.2.
+        # Phase 2 must NOT reduce max_fte — keep 1.0 so the allocator can pack
+        # Person #1 at 1.0 FTE and Person #2 at the remainder.
+        project = make_project(
+            roles=[Role(name="Dev", max_fte=1.0, count=1)],
+            phases=[Phase(name="P1", duration_months=1)],
+            estimates=[est("P1", 32.0)],
+            lower_bound_pct=2.0,
+            upper_bound_pct=10.0,
+        )
+        adjuster = CapacityAdjuster(make_config(lower_bound_pct=2.0, upper_bound_pct=10.0))
+        summaries = adjuster.recommend_adjustments(project)
+        s = summaries[0]
+        assert s.within_tolerance is False
+        assert s.adjustment_achievable is True
+        adj_by_role = {a.role_name: a for a in s.adjustments}
+        assert adj_by_role["Dev"].recommended_count == 2
+        assert adj_by_role["Dev"].recommended_max_fte == pytest.approx(1.0)
 
     def test_zero_effort_estimate_skipped(self):
         project = make_project(

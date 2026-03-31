@@ -231,17 +231,17 @@ class CapacityAdjuster:
         new_capacity = self._capacity_pd(new_roles, duration_months, wd)
         achievable = target_low <= new_capacity <= target_high
 
-        # --- Phase 2 (best-effort): Fine-tune max_fte if counts alone don't suffice ---
-        # Scale max_fte toward whichever bound was overshot:
-        #   • Under-capacity still (shouldn't happen after ceiling, but handles edge cases):
-        #     scale UP toward target_low.
-        #   • Over-capacity after ceiling (count rounded up past target_high):
-        #     scale DOWN toward target_high / estimated_pd so we stay within the upper bound.
-        if not achievable and new_capacity > 0:
-            if new_capacity > target_high:
-                fte_scale = estimated_pd / new_capacity   # bring down toward estimate
-            else:
-                fte_scale = target_low / new_capacity     # bring up toward lower bound
+        # --- Phase 2 (best-effort): Fine-tune max_fte if still under-capacity ---
+        # Only applied when count ceiling still leaves new_capacity below target_low
+        # (an edge case that can occur when individual role max_fte is already < 1.0).
+        #
+        # Over-capacity after ceiling (new_capacity > target_high) is intentionally
+        # accepted without reducing max_fte.  The allocator's sequential packing
+        # assigns only estimated_pd worth of work, so actual allocation is always
+        # correct: N-1 people fill to 1.0 FTE and the Nth person takes the remainder,
+        # tapered at the phase start (first phase) or end (all other phases).
+        if not achievable and new_capacity > 0 and new_capacity < target_low:
+            fte_scale = target_low / new_capacity     # bring up toward lower bound
             adjusted_roles: list[Role] = []
             adjusted_adjs: list[RoleAdjustment] = []
             for role, adj in zip(new_roles, adjustments):
@@ -263,6 +263,11 @@ class CapacityAdjuster:
             adjustments = adjusted_adjs
             new_capacity = self._capacity_pd(new_roles, duration_months, wd)
             achievable = target_low <= new_capacity <= target_high
+
+        # Over-capacity after ceiling: the estimate is coverable — the allocator
+        # will never assign more than estimated_pd regardless of spare capacity.
+        if new_capacity >= target_low:
+            achievable = True
 
         # Drop roles that ended up with no change at all
         final_adjustments = [

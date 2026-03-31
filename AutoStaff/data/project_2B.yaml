@@ -1,0 +1,258 @@
+config:
+  working_days_per_month: 18.5
+  effort_tolerance_pct: 10
+  min_allocation: 0.25
+  prefer_full_fte: true
+  allow_parallel_phases: false
+  capacity_adjustment_enabled: true
+  enable_pre_allocation_adjustment: true
+  lower_bound_pct: 1
+  upper_bound_pct: 10
+timeline:
+  start: "2026-04"
+  phases:
+    - name: Analysis
+      duration_months: 3
+    - name: Development
+      duration_months: 6
+    - name: Testing
+      duration_months: 6
+    - name: Deployment
+      duration_months: 1
+teams:
+  - name: FI
+    roles:
+      - name: FI Consultant
+        max_fte: 1
+        count: 1
+  - name: CO
+    roles:
+      - name: CO Consultant
+        max_fte: 1
+        count: 1
+  - name: PP/QM
+    roles:
+      - name: PP/QM Consultant
+        max_fte: 1
+        count: 1
+  - name: PM
+    roles:
+      - name: Project Manager
+        max_fte: 1
+        count: 1
+  - name: PLM
+    roles:
+      - name: PLM Consultant
+        max_fte: 1
+        count: 1
+  - name: MM
+    roles:
+      - name: MM Consultant
+        max_fte: 1
+        count: 1
+  - name: SD
+    roles:
+      - name: SD Consultant
+        max_fte: 1
+        count: 1
+  - name: BP
+    roles:
+      - name: Business Process Consultant
+        max_fte: 1
+        count: 1
+  - name: HR
+    roles:
+      - name: HR Consultant
+        max_fte: 1
+        count: 1
+  - name: ABAP
+    roles:
+      - name: ABAP Developer
+        max_fte: 1
+        count: 1
+  - name: BASIS
+    roles:
+      - name: BASIS Administrator
+        max_fte: 1
+        count: 1
+  - name: Migration
+    roles:
+      - name: Data Migration Specialist
+        max_fte: 1
+        count: 1
+  - name: SIT Testing
+    roles:
+      - name: SIT Test Engineer
+        max_fte: 1
+        count: 1
+  - name: PMO
+    roles:
+      - name: PMO Lead
+        max_fte: 1
+        count: 1
+estimates:
+  - team: FI
+    phase: Analysis
+    effort_pd: 207
+  - team: FI
+    phase: Development
+    effort_pd: 263
+  - team: FI
+    phase: Testing
+    effort_pd: 329
+  - team: FI
+    phase: Deployment
+    effort_pd: 9
+  - team: CO
+    phase: Analysis
+    effort_pd: 127
+  - team: CO
+    phase: Development
+    effort_pd: 155
+  - team: CO
+    phase: Testing
+    effort_pd: 258
+  - team: CO
+    phase: Deployment
+    effort_pd: 9
+  - team: PP/QM
+    phase: Analysis
+    effort_pd: 32
+  - team: PP/QM
+    phase: Development
+    effort_pd: 63
+  - team: PP/QM
+    phase: Testing
+    effort_pd: 80
+  - team: PP/QM
+    phase: Deployment
+    effort_pd: 5
+  - team: PM
+    phase: Analysis
+    effort_pd: 12
+  - team: PM
+    phase: Development
+    effort_pd: 25
+  - team: PM
+    phase: Testing
+    effort_pd: 31
+  - team: PM
+    phase: Deployment
+    effort_pd: 5
+  - team: PLM
+    phase: Analysis
+    effort_pd: 28
+  - team: PLM
+    phase: Development
+    effort_pd: 56
+  - team: PLM
+    phase: Testing
+    effort_pd: 71
+  - team: PLM
+    phase: Deployment
+    effort_pd: 5
+  - team: MM
+    phase: Analysis
+    effort_pd: 111
+  - team: MM
+    phase: Development
+    effort_pd: 148
+  - team: MM
+    phase: Testing
+    effort_pd: 192
+  - team: MM
+    phase: Deployment
+    effort_pd: 9
+  - team: SD
+    phase: Analysis
+    effort_pd: 182
+  - team: SD
+    phase: Development
+    effort_pd: 178
+  - team: SD
+    phase: Testing
+    effort_pd: 224
+  - team: SD
+    phase: Deployment
+    effort_pd: 9
+  - team: BP
+    phase: Analysis
+    effort_pd: 44
+  - team: BP
+    phase: Development
+    effort_pd: 98
+  - team: BP
+    phase: Testing
+    effort_pd: 80
+  - team: BP
+    phase: Deployment
+    effort_pd: 5
+  - team: HR
+    phase: Analysis
+    effort_pd: 18
+  - team: HR
+    phase: Development
+    effort_pd: 35
+  - team: HR
+    phase: Testing
+    effort_pd: 44
+  - team: HR
+    phase: Deployment
+    effort_pd: 5
+  - team: ABAP
+    phase: Analysis
+    effort_pd: 54
+  - team: ABAP
+    phase: Development
+    effort_pd: 194
+  - team: ABAP
+    phase: Testing
+    effort_pd: 70
+  - team: ABAP
+    phase: Deployment
+    effort_pd: 5
+  - team: BASIS
+    phase: Analysis
+    effort_pd: 140
+  - team: BASIS
+    phase: Development
+    effort_pd: 292
+  - team: BASIS
+    phase: Testing
+    effort_pd: 108
+  - team: BASIS
+    phase: Deployment
+    effort_pd: 10
+  - team: Migration
+    phase: Analysis
+    effort_pd: 145
+  - team: Migration
+    phase: Development
+    effort_pd: 613
+  - team: Migration
+    phase: Testing
+    effort_pd: 786
+  - team: Migration
+    phase: Deployment
+    effort_pd: 133.2
+  - team: SIT Testing
+    phase: Analysis
+    effort_pd: 0
+  - team: SIT Testing
+    phase: Development
+    effort_pd: 0
+  - team: SIT Testing
+    phase: Testing
+    effort_pd: 1461
+  - team: PMO
+    phase: Analysis
+    effort_pd: 212
+  - team: PMO
+    phase: Development
+    effort_pd: 359
+  - team: PMO
+    phase: Testing
+    effort_pd: 500
+  - team: PMO
+    phase: Deployment
+    effort_pd: 28

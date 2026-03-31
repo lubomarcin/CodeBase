@@ -381,6 +381,75 @@ class TestMultiRole:
         assert "Dev" in grid.roles()
         assert "QA" in grid.roles()
 
+    def test_n_minus_1_full_fte_plus_one_fractional_non_first_phase(self):
+        # 3 people, max_fte=1.0, non-first phase P2 (3 months), effort=150 PD.
+        # person_capacity = 1.0 × 3 × 20 = 60 PD.
+        # Person #1: 60 PD → 1.0 all 3 months.
+        # Person #2: 60 PD → 1.0 all 3 months.
+        # Person #3: 30 PD → 1 full month then taper (0.25 FTE) for remaining 2 months.
+        project = make_project(
+            roles=[Role(name="Dev", max_fte=1.0, count=3)],
+            phases=[
+                Phase(name="P1", duration_months=1),
+                Phase(name="P2", duration_months=3),
+            ],
+            estimates=[est("P2", 150.0)],
+            min_allocation=0.0,
+        )
+        grid, _ = allocate(project)
+        # P2 months: 2026-02, 2026-03, 2026-04
+        assert grid.get("Dev #1", "2026-02") == pytest.approx(1.0)
+        assert grid.get("Dev #1", "2026-03") == pytest.approx(1.0)
+        assert grid.get("Dev #1", "2026-04") == pytest.approx(1.0)
+        assert grid.get("Dev #2", "2026-02") == pytest.approx(1.0)
+        assert grid.get("Dev #2", "2026-03") == pytest.approx(1.0)
+        assert grid.get("Dev #2", "2026-04") == pytest.approx(1.0)
+        # Person #3 gets 30 PD: 1 full month at start, taper for the rest
+        assert grid.get("Dev #3", "2026-02") == pytest.approx(1.0)
+        assert grid.get("Dev #3", "2026-03") == pytest.approx(0.25)
+        assert grid.get("Dev #3", "2026-04") == pytest.approx(0.25)
+
+    def test_fractional_person_taper_at_end_for_non_first_phase(self):
+        # 2 people, max_fte=1.0, non-first phase P2 (2 months), effort=70 PD.
+        # person_capacity = 40 PD.
+        # Person #1: 40 PD → 1.0 both months.
+        # Person #2: 30 PD → full first month (2026-02), taper at end (2026-03 = 0.5).
+        project = make_project(
+            roles=[Role(name="Dev", max_fte=1.0, count=2)],
+            phases=[
+                Phase(name="P1", duration_months=1),
+                Phase(name="P2", duration_months=2),
+            ],
+            estimates=[est("P2", 70.0)],
+            min_allocation=0.0,
+        )
+        grid, _ = allocate(project)
+        assert grid.get("Dev #1", "2026-02") == pytest.approx(1.0)
+        assert grid.get("Dev #1", "2026-03") == pytest.approx(1.0)
+        assert grid.get("Dev #2", "2026-02") == pytest.approx(1.0)   # full at start
+        assert grid.get("Dev #2", "2026-03") == pytest.approx(0.5)   # taper at end
+
+    def test_fractional_person_taper_at_start_for_first_phase(self):
+        # 2 people, max_fte=1.0, FIRST phase P1 (2 months, reversed), effort=70 PD.
+        # person_capacity = 40 PD.
+        # Person #1: 40 PD → 1.0 both months (reversed order fills latest months first,
+        #            so both months get 1.0 regardless of direction).
+        # Person #2: 30 PD with reversed months [2026-02, 2026-01]:
+        #   - n_full=1 → 2026-02 (reversed month[0]) gets 1.0.
+        #   - Remaining 10 PD spread as taper over 2026-01 (0.5 FTE).
+        # Natural order: 2026-01 = 0.5 (taper at start), 2026-02 = 1.0 (full at end).
+        project = make_project(
+            roles=[Role(name="Dev", max_fte=1.0, count=2)],
+            phases=[Phase(name="P1", duration_months=2)],
+            estimates=[est("P1", 70.0)],
+            min_allocation=0.0,
+        )
+        grid, _ = allocate(project)
+        assert grid.get("Dev #1", "2026-01") == pytest.approx(1.0)
+        assert grid.get("Dev #1", "2026-02") == pytest.approx(1.0)
+        assert grid.get("Dev #2", "2026-01") == pytest.approx(0.5)   # taper at start
+        assert grid.get("Dev #2", "2026-02") == pytest.approx(1.0)   # full at end
+
 
 # ---------------------------------------------------------------------------
 # Multi-phase
