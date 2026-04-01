@@ -5,18 +5,39 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AutoStaff YAML Editor</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
   <style>
-    body { font-size: 0.9rem; }
+    /* ── Root vars ── */
+    :root {
+      --as-primary: #0d6efd;
+      --as-card-radius: 8px;
+      --as-card-shadow: 0 1px 4px rgba(0,0,0,.10);
+    }
+    body { font-size: 0.875rem; }
     .navbar-brand { font-weight: 700; letter-spacing: 0.03em; }
+    .as-navbar { background: linear-gradient(135deg, #1a1f36 0%, #2d3561 100%) !important; }
 
-    /* ── Tab content ── */
+    /* ── Tabs ── */
     .tab-content { padding: 1.25rem 0; }
+    .nav-tabs .nav-link { color: #495057; border-radius: 6px 6px 0 0; padding: 0.4rem 0.9rem; }
+    .nav-tabs .nav-link.active { font-weight: 600; border-bottom: 3px solid var(--as-primary); color: var(--as-primary); }
+    .nav-tabs .nav-link:hover:not(.active) { background: #f0f4ff; }
 
-    /* ── Config ── */
-    .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 2rem; }
-    @media (max-width: 700px) { .config-grid { grid-template-columns: 1fr; } }
+    /* ── Config groups ── */
+    .config-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+    .config-group-card { border: 1px solid #dee2e6; border-radius: var(--as-card-radius); box-shadow: var(--as-card-shadow); }
+    .config-group-header {
+      background: #f0f4ff; font-weight: 600; font-size: 0.8rem;
+      letter-spacing: 0.03em; text-transform: uppercase; color: #3a5bbf;
+      padding: 0.5rem 0.85rem; border-bottom: 1px solid #d0dcf8;
+      border-radius: calc(var(--as-card-radius) - 1px) calc(var(--as-card-radius) - 1px) 0 0;
+    }
+    .config-group-card .card-body { padding: 0.85rem; }
+    .config-group-card .form-label { margin-bottom: 0.25rem; font-size: 0.85rem; }
+    .config-group-card .form-check-label { font-size: 0.85rem; }
+    .bi-question-circle { cursor: help; font-size: 0.78rem; vertical-align: middle; }
 
     /* ── Timeline phases table ── */
     #phasesTable { width: auto; }
@@ -25,8 +46,8 @@
     #phasesTable input[data-field="duration_months"] { width: 80px; }
 
     /* ── Teams ── */
-    .team-card { margin-bottom: 0.75rem; }
-    .team-card .card-header { display: flex; align-items: center; gap: 0.5rem; background: #e9ecef; padding: 0.4rem 0.75rem; }
+    .team-card { margin-bottom: 0.75rem; box-shadow: var(--as-card-shadow); border-radius: var(--as-card-radius); }
+    .team-card .card-header { display: flex; align-items: center; gap: 0.5rem; background: #e9ecef; padding: 0.4rem 0.75rem; border-radius: calc(var(--as-card-radius) - 1px) calc(var(--as-card-radius) - 1px) 0 0; }
     .team-name-input { flex: 1; font-weight: 600; border: 1px solid transparent; background: transparent; font-size: 0.9rem; }
     .team-name-input:focus { border-color: #86b7fe; background: #fff; border-radius: 4px; outline: none; box-shadow: 0 0 0 3px rgba(13,110,253,.15); }
     .roles-table { width: auto; margin: 0; }
@@ -35,36 +56,38 @@
     .roles-table input[data-field="maxFte"] { width: 70px; }
     .roles-table input[data-field="count"] { width: 60px; }
 
-    /* ── Estimates matrix ── */
-    .estimates-wrapper { overflow: auto; max-height: 70vh; }
-    #estimatesTable { border-collapse: separate; border-spacing: 0; }
+    /* ── Estimates matrix (spreadsheet-like) ── */
+    .estimates-wrapper { overflow: auto; max-height: 70vh; border: 1px solid #c6cdd8; border-radius: 6px; }
+    #estimatesTable { border-collapse: separate; border-spacing: 0; width: 100%; }
     #estimatesTable th {
       position: sticky; top: 0; z-index: 3;
       background: #343a40; color: #fff;
-      padding: 5px 8px; font-size: 0.8rem; white-space: nowrap;
-      border-right: 1px solid #495057;
+      padding: 6px 8px; font-size: 0.8rem; white-space: nowrap;
+      border-right: 1px solid #495057; border-bottom: 2px solid #212529;
     }
-    #estimatesTable th:first-child { left: 0; z-index: 4; }
-    #estimatesTable td { padding: 2px 4px; border-bottom: 1px solid #dee2e6; }
+    #estimatesTable th:first-child { left: 0; z-index: 4; min-width: 130px; }
+    #estimatesTable td { padding: 3px 3px; border-bottom: 1px solid #c6cdd8; border-right: 1px solid #c6cdd8; }
     #estimatesTable td:first-child {
       position: sticky; left: 0; z-index: 2;
-      background: #f8f9fa; font-weight: 500;
-      padding: 2px 8px; white-space: nowrap;
-      border-right: 2px solid #dee2e6;
+      background: #eef1f7; font-weight: 600;
+      padding: 3px 10px; white-space: nowrap;
+      border-right: 2px solid #b0bcd4; min-width: 130px;
     }
+    #estimatesTable tbody td:nth-child(even) { background: #f7f9ff; }
     .estimate-input {
-      width: 82px; border: 1px solid #dee2e6; border-radius: 4px;
-      padding: 2px 5px; font-size: 0.82rem; text-align: right;
-      background: #fff;
+      width: 84px; border: 1px solid transparent; border-radius: 3px;
+      padding: 3px 6px; font-size: 0.82rem; text-align: right;
+      background: transparent;
     }
-    .estimate-input:focus { outline: none; border-color: #86b7fe; box-shadow: 0 0 0 2px rgba(13,110,253,.15); }
-    .totals-row td { font-weight: 700; background: #e8f0fe !important; color: #1a3a6e; border-top: 2px solid #b0c4e8; }
-    .totals-row td:first-child { background: #d0dcf8 !important; }
+    .estimate-input:focus { outline: none; border-color: #86b7fe; background: #fff; box-shadow: 0 0 0 2px rgba(13,110,253,.15); }
+    .estimate-input:not(:placeholder-shown) { background: #fffff8; }
+    .totals-row td { font-weight: 700; background: #dce6fd !important; color: #1a3a6e; border-top: 3px solid #4a6cf7; }
+    .totals-row td:first-child { background: #c8d8fb !important; }
     .row-total, .col-total, .grand-total { color: #1a56db; }
-    #estimatesTable tr:hover td { background: #f0f4ff; }
-    #estimatesTable tr:hover td:first-child { background: #e3eaff; }
-    .totals-row:hover td { background: #e8f0fe !important; }
-    .totals-row:hover td:first-child { background: #d0dcf8 !important; }
+    #estimatesTable tr:hover td { background: #eef2ff; }
+    #estimatesTable tr:hover td:first-child { background: #dde5ff; }
+    .totals-row:hover td { background: #dce6fd !important; }
+    .totals-row:hover td:first-child { background: #c8d8fb !important; }
 
     /* ── YAML preview ── */
     #yamlPreviewContent {
@@ -86,77 +109,165 @@
     .paste-hint { font-size: 0.75rem; color: #0d6efd; margin-top: 0.3rem; }
     .no-data-msg { color: #adb5bd; font-style: italic; font-size: 0.85rem; padding: 1rem 0; }
     input.is-invalid { border-color: #dc3545 !important; }
+
+    /* ── Report matrix ── */
+    .report-wrapper { overflow: auto; border: 1px solid #c6cdd8; border-radius: 6px; }
+    #reportTable { border-collapse: separate; border-spacing: 0; width: 100%; }
+    #reportTable th {
+      position: sticky; top: 0; z-index: 3;
+      background: #343a40; color: #fff;
+      padding: 6px 10px; font-size: 0.8rem; white-space: nowrap; text-align: center;
+      border-right: 1px solid #495057; border-bottom: 2px solid #212529;
+    }
+    #reportTable th:first-child { left: 0; z-index: 4; text-align: left; min-width: 130px; }
+    #reportTable td { padding: 5px 10px; border-bottom: 1px solid #c6cdd8; border-right: 1px solid #c6cdd8; vertical-align: middle; }
+    #reportTable td:first-child {
+      position: sticky; left: 0; z-index: 2;
+      background: #eef1f7; font-weight: 600; white-space: nowrap;
+      border-right: 2px solid #b0bcd4; min-width: 130px;
+    }
+    #reportTable tbody tr:nth-child(even) td:not(:first-child) { background: #f7f9ff; }
+    #reportTable tbody tr:hover td { background: #eef2ff; }
+    #reportTable tbody tr:hover td:first-child { background: #dde5ff; }
+    .report-cell { min-width: 120px; text-align: right; }
+    .report-row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 0.8rem; line-height: 1.6; }
+    .report-lbl { font-size: 0.68rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; }
+    .report-val { font-weight: 600; color: #1a3a6e; }
+    .report-val-est { font-weight: 400; color: #495057; }
+    .report-delta-pos { font-weight: 700; color: #dc3545; }
+    .report-delta-neg { font-weight: 700; color: #198754; }
+    .report-delta-zero { font-weight: 400; color: #6c757d; }
+    .report-empty { color: #adb5bd; font-size: 0.78rem; font-style: italic; }
   </style>
 </head>
 <body>
 
 <!-- ─────────────────────────── NAVBAR ─────────────────────────── -->
-<nav class="navbar navbar-dark bg-dark px-3 py-2">
-  <span class="navbar-brand mb-0 h1">AutoStaff YAML Editor</span>
+<nav class="navbar navbar-dark as-navbar px-3 py-2">
+  <span class="navbar-brand mb-0 h1"><i class="bi bi-diagram-3-fill me-2"></i>AutoStaff YAML Editor</span>
   <div class="d-flex gap-2">
-    <button class="btn btn-outline-light btn-sm" id="loadBtn">&#8593; Load YAML</button>
-    <button class="btn btn-outline-info btn-sm" id="previewBtn">&#128065; Preview YAML</button>
-    <button class="btn btn-success btn-sm" id="exportBtn">&#8595; Export YAML</button>
+    <button class="btn btn-outline-light btn-sm" id="loadBtn"><i class="bi bi-upload me-1"></i>Load YAML</button>
+    <button class="btn btn-outline-info btn-sm" id="previewBtn"><i class="bi bi-eye me-1"></i>Preview</button>
+    <button class="btn btn-success btn-sm" id="exportBtn"><i class="bi bi-download me-1"></i>Export YAML</button>
   </div>
 </nav>
 
 <!-- ─────────────────────────── MAIN TABS ─────────────────────────── -->
 <div class="container-fluid px-3">
   <ul class="nav nav-tabs mt-2" id="mainTabs" role="tablist">
-    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-config">&#9881; Config</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-timeline">&#128197; Timeline</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-teams">&#128101; Teams</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-estimates">&#128202; Estimates</button></li>
+    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-config"><i class="bi bi-gear-fill me-1"></i>Config</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-timeline"><i class="bi bi-calendar3 me-1"></i>Timeline</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-teams"><i class="bi bi-people-fill me-1"></i>Teams</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-estimates"><i class="bi bi-grid-3x3-gap-fill me-1"></i>Estimates</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-report"><i class="bi bi-bar-chart-line-fill me-1"></i>Report</button></li>
   </ul>
 
   <div class="tab-content" id="mainTabContent">
 
     <!-- ══════════════ TAB 1: CONFIG ══════════════ -->
     <div class="tab-pane fade show active" id="tab-config" role="tabpanel">
-      <h6 class="text-muted mb-3">Allocation engine configuration (all fields optional — defaults shown)</h6>
+      <p class="text-muted mb-3 small">Allocation engine configuration — all fields optional, defaults shown.</p>
       <form id="configSection" novalidate>
-        <div class="config-grid">
-          <div class="mb-2">
-            <label class="form-label fw-semibold">Working days per month</label>
-            <input type="number" class="form-control form-control-sm" id="cfg_working_days_per_month" step="0.5" min="1" value="18.5">
-          </div>
-          <div class="mb-2">
-            <label class="form-label fw-semibold">Effort tolerance (%)</label>
-            <input type="number" class="form-control form-control-sm" id="cfg_effort_tolerance_pct" step="0.1" min="0" value="10.0">
-          </div>
-          <div class="mb-2">
-            <label class="form-label fw-semibold">Min allocation (FTE)</label>
-            <input type="number" class="form-control form-control-sm" id="cfg_min_allocation" step="0.01" min="0" max="0.99" value="0.1">
-          </div>
-          <div class="mb-2">
-            <label class="form-label fw-semibold">Lower bound (%)</label>
-            <input type="number" class="form-control form-control-sm" id="cfg_lower_bound_pct" step="0.1" min="0" value="1.0">
-          </div>
-          <div class="mb-2">
-            <label class="form-label fw-semibold">Upper bound (%)</label>
-            <input type="number" class="form-control form-control-sm" id="cfg_upper_bound_pct" step="0.1" min="0" value="10.0">
-          </div>
-          <div></div>
-          <div class="mb-2">
-            <div class="form-check">
-              <input type="checkbox" class="form-check-input" id="cfg_prefer_full_fte" checked>
-              <label class="form-check-label" for="cfg_prefer_full_fte">Prefer full FTE</label>
+        <div class="config-groups">
+
+          <!-- ── Group A: Allocation FTEs ── -->
+          <div class="config-group-card">
+            <div class="config-group-header">
+              <i class="bi bi-person-fill-gear me-2"></i>Allocation FTEs
             </div>
-            <div class="form-check">
-              <input type="checkbox" class="form-check-input" id="cfg_allow_parallel_phases">
-              <label class="form-check-label" for="cfg_allow_parallel_phases">Allow parallel phases</label>
+            <div class="card-body">
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Min allocation (FTE)
+                  <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
+                    title="FTE fractions below this threshold are rounded down to 0. Prevents impractically small part-time slots. Default: 0.1"></i>
+                </label>
+                <input type="number" class="form-control form-control-sm" id="cfg_min_allocation" step="0.01" min="0" max="0.99" value="0.1">
+              </div>
+              <div class="mb-1">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" id="cfg_prefer_full_fte" checked>
+                  <label class="form-check-label" for="cfg_prefer_full_fte">Prefer full FTE
+                    <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
+                      title="Engine tries to keep each role at 1.0 FTE (full-time) before using fractional values. Default: on"></i>
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="mb-2">
-            <div class="form-check">
-              <input type="checkbox" class="form-check-input" id="cfg_capacity_adjustment_enabled">
-              <label class="form-check-label" for="cfg_capacity_adjustment_enabled">Capacity adjustment enabled</label>
+
+          <!-- ── Group B: Effort & Tolerances ── -->
+          <div class="config-group-card">
+            <div class="config-group-header">
+              <i class="bi bi-sliders me-2"></i>Effort &amp; Tolerances
             </div>
-            <div class="form-check">
-              <input type="checkbox" class="form-check-input" id="cfg_enable_pre_allocation_adjustment">
-              <label class="form-check-label" for="cfg_enable_pre_allocation_adjustment">Pre-allocation adjustment</label>
+            <div class="card-body">
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Working days per month
+                  <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
+                    title="Used to convert FTE allocations to person-days. 1 FTE/month × this value = person-days. Default: 18.5"></i>
+                </label>
+                <input type="number" class="form-control form-control-sm" id="cfg_working_days_per_month" step="0.5" min="1" value="18.5">
+              </div>
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Effort tolerance (%)
+                  <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
+                    title="Maximum extra person-days (%) that can be allocated above the estimate. E.g. 10 = up to +10% overrun is acceptable. Default: 10"></i>
+                </label>
+                <input type="number" class="form-control form-control-sm" id="cfg_effort_tolerance_pct" step="0.1" min="0" value="10.0">
+              </div>
+              <div class="mb-3">
+                <label class="form-label fw-semibold">Lower bound (%)
+                  <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
+                    title="Minimum % of a role's max_fte that must be allocated in any active month. Default: 1"></i>
+                </label>
+                <input type="number" class="form-control form-control-sm" id="cfg_lower_bound_pct" step="0.1" min="0" value="1.0">
+              </div>
+              <div class="mb-1">
+                <label class="form-label fw-semibold">Upper bound (%)
+                  <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
+                    title="Maximum % overage allowed when spreading effort across months. Default: 10"></i>
+                </label>
+                <input type="number" class="form-control form-control-sm" id="cfg_upper_bound_pct" step="0.1" min="0" value="10.0">
+              </div>
             </div>
           </div>
+
+          <!-- ── Group C: Scheduling & Capacity ── -->
+          <div class="config-group-card">
+            <div class="config-group-header">
+              <i class="bi bi-toggles me-2"></i>Scheduling &amp; Capacity
+            </div>
+            <div class="card-body">
+              <div class="mb-3">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" id="cfg_allow_parallel_phases">
+                  <label class="form-check-label" for="cfg_allow_parallel_phases">Allow parallel phases
+                    <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
+                      title="When on, multiple phases can overlap in the same calendar month. Default: off"></i>
+                  </label>
+                </div>
+              </div>
+              <div class="mb-3">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" id="cfg_capacity_adjustment_enabled">
+                  <label class="form-check-label" for="cfg_capacity_adjustment_enabled">Capacity adjustment enabled
+                    <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
+                      title="Scales team capacity using availability data before allocation runs. Default: off"></i>
+                  </label>
+                </div>
+              </div>
+              <div class="mb-1">
+                <div class="form-check">
+                  <input type="checkbox" class="form-check-input" id="cfg_enable_pre_allocation_adjustment">
+                  <label class="form-check-label" for="cfg_enable_pre_allocation_adjustment">Pre-allocation adjustment
+                    <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
+                      title="Applies a capacity correction factor before the main allocation algorithm runs. Default: off"></i>
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
         </div>
       </form>
     </div>
@@ -213,7 +324,53 @@
       </div>
     </div>
 
+    <!-- ══════════════ TAB 5: REPORT ══════════════ -->
+    <div class="tab-pane fade" id="tab-report" role="tabpanel">
+      <div class="d-flex align-items-center gap-3 mb-2">
+        <h6 class="mb-0">Team &times; Phase Summary</h6>
+        <span class="section-tip">Per cell: Capacity PDs (team roles max) / Estimated PDs / &Delta; = (Est &minus; Cap) &divide; Cap &times; 100%</span>
+      </div>
+      <div id="reportPlaceholder" class="no-data-msg">Define phases, teams and estimates first, then switch to this tab.</div>
+      <div class="report-wrapper" id="reportWrapper" style="display:none">
+        <table id="reportTable"></table>
+      </div>
+    </div>
+
   </div><!-- /tab-content -->
+</div>
+
+<!-- ─────────────────────────── EXPORT YAML MODAL ─────────────────────────── -->
+<div class="modal fade" id="exportModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header py-2">
+        <h6 class="modal-title mb-0"><i class="bi bi-download me-2"></i>Export YAML</h6>
+        <button type="button" class="btn-close btn-sm" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">File name</label>
+          <input type="text" class="form-control form-control-sm" id="exportFileName" value="project.yaml" placeholder="project.yaml">
+        </div>
+        <div id="exportPathRow" class="d-none">
+          <label class="form-label fw-semibold">Save location</label>
+          <div class="d-flex gap-2 align-items-center">
+            <span id="exportPathDisplay" class="text-muted small flex-grow-1 text-truncate">— browser default —</span>
+            <button class="btn btn-outline-secondary btn-sm" id="exportBrowseBtn" type="button">
+              <i class="bi bi-folder2-open me-1"></i>Browse…
+            </button>
+          </div>
+          <div class="form-text mt-1">Click Browse to choose a save location, then Export to save.</div>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-success btn-sm" id="exportConfirmBtn" type="button">
+          <i class="bi bi-download me-1"></i>Export
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- ─────────────────────────── YAML PREVIEW OFFCANVAS ─────────────────────────── -->
@@ -273,6 +430,8 @@
   'use strict';
 
   // ─────────────────── STATE ───────────────────
+  let _exportFileHandle = null;
+
   const state = {
     config: {
       working_days_per_month: 18.5,
@@ -564,6 +723,67 @@
     if (gt) gt.textContent = grandTotal % 1 === 0 ? grandTotal : grandTotal.toFixed(1);
   }
 
+  // ─────────────────── REPORT MATRIX ───────────────────
+  function renderReport() {
+    const wrapper     = document.getElementById('reportWrapper');
+    const placeholder = document.getElementById('reportPlaceholder');
+    const teams  = state.teams;
+    const phases = state.timeline.phases;
+    const wdpm   = state.config.working_days_per_month || 18.5;
+
+    if (teams.length === 0 || phases.length === 0) {
+      wrapper.style.display = 'none';
+      placeholder.style.display = '';
+      placeholder.textContent = teams.length === 0 && phases.length === 0
+        ? 'Define phases and teams first, then switch to this tab.'
+        : teams.length === 0 ? 'No teams defined yet.' : 'No phases defined yet.';
+      return;
+    }
+
+    placeholder.style.display = 'none';
+    wrapper.style.display = '';
+
+    const table = document.getElementById('reportTable');
+
+    // Header
+    let html = '<thead><tr><th>Team \\ Phase</th>';
+    phases.forEach(ph => {
+      html += `<th>${escHtml(ph.name)}<br><small class="fw-normal">${ph.duration_months}m</small></th>`;
+    });
+    html += '</tr></thead>';
+
+    // Body
+    html += '<tbody>';
+    teams.forEach(team => {
+      html += `<tr><td>${escHtml(team.name)}</td>`;
+      phases.forEach(ph => {
+        const capPD = team.roles.reduce((s, r) => s + (r.count * r.max_fte * ph.duration_months * wdpm), 0);
+        const estPD = state.estimates[estKey(team.name, ph.name)];
+        const hasEst = estPD != null && estPD !== '';
+
+        let deltaHtml = '';
+        if (hasEst && capPD > 0) {
+          const delta = (parseFloat(estPD) - capPD) / capPD * 100;
+          const cls   = delta > 0.05 ? 'report-delta-pos' : delta < -0.05 ? 'report-delta-neg' : 'report-delta-zero';
+          const sign  = delta > 0 ? '+' : '';
+          deltaHtml = `<div class="report-row"><span class="report-lbl">&Delta;</span><span class="${cls}">${sign}${delta.toFixed(1)}%</span></div>`;
+        } else if (hasEst) {
+          deltaHtml = `<div class="report-row"><span class="report-lbl">&Delta;</span><span class="report-delta-zero">—</span></div>`;
+        }
+
+        html += `<td class="report-cell">
+          <div class="report-row"><span class="report-lbl">Cap</span><span class="report-val">${capPD.toFixed(1)}</span></div>
+          <div class="report-row"><span class="report-lbl">Est</span><span class="report-val-est">${hasEst ? parseFloat(estPD).toFixed(1) : '—'}</span></div>
+          ${deltaHtml}
+        </td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</tbody>';
+
+    table.innerHTML = html;
+  }
+
   // ─────────────────── YAML BUILD ───────────────────
   function buildYamlObject() {
     readConfig();
@@ -604,17 +824,57 @@
     return yaml;
   }
 
-  function exportYaml() {
+  function openExportModal() {
+    _exportFileHandle = null;
+    document.getElementById('exportPathDisplay').textContent = '— browser default —';
+    const pathRow = document.getElementById('exportPathRow');
+    if (window.showSaveFilePicker) {
+      pathRow.classList.remove('d-none');
+    } else {
+      pathRow.classList.add('d-none');
+    }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('exportModal')).show();
+  }
+
+  async function doExport() {
+    const fileName = document.getElementById('exportFileName').value.trim() || 'project.yaml';
     const yaml = generateYaml();
-    const blob = new Blob([yaml], { type: 'text/yaml' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'project.yaml';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(a.href);
-    showToast('YAML exported as project.yaml');
+
+    if (_exportFileHandle) {
+      try {
+        const writable = await _exportFileHandle.createWritable();
+        await writable.write(yaml);
+        await writable.close();
+        showToast('Exported as ' + _exportFileHandle.name);
+      } catch (e) {
+        if (e.name !== 'AbortError') showToast('Export failed: ' + e.message, 'danger');
+        return;
+      }
+    } else if (window.showSaveFilePicker) {
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: fileName,
+          types: [{ description: 'YAML file', accept: { 'text/yaml': ['.yaml', '.yml'] } }]
+        });
+        const writable = await handle.createWritable();
+        await writable.write(yaml);
+        await writable.close();
+        showToast('Exported as ' + handle.name);
+      } catch (e) {
+        if (e.name !== 'AbortError') showToast('Export failed: ' + e.message, 'danger');
+        return;
+      }
+    } else {
+      const blob = new Blob([yaml], { type: 'text/yaml' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+      showToast('YAML exported as ' + fileName);
+    }
+    bootstrap.Modal.getInstance(document.getElementById('exportModal')).hide();
   }
 
   // ─────────────────── YAML LOAD ───────────────────
@@ -947,8 +1207,39 @@
       rebuildEstimatesMatrix();
     });
 
+    // ── Sync report tab when activated ──
+    document.querySelector('[data-bs-target="#tab-report"]').addEventListener('shown.bs.tab', function () {
+      readConfig();
+      readTimeline();
+      readTeams();
+      readEstimates();
+      renderReport();
+    });
+
+    // ── Tooltips ──
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el =>
+      new bootstrap.Tooltip(el, { trigger: 'hover focus' })
+    );
+
     // ── Toolbar buttons ──
-    document.getElementById('exportBtn').addEventListener('click', exportYaml);
+    document.getElementById('exportBtn').addEventListener('click', openExportModal);
+
+    // ── Export modal ──
+    document.getElementById('exportConfirmBtn').addEventListener('click', doExport);
+    document.getElementById('exportBrowseBtn').addEventListener('click', async function () {
+      const fileName = document.getElementById('exportFileName').value.trim() || 'project.yaml';
+      try {
+        const handle = await window.showSaveFilePicker({
+          suggestedName: fileName,
+          types: [{ description: 'YAML file', accept: { 'text/yaml': ['.yaml', '.yml'] } }]
+        });
+        _exportFileHandle = handle;
+        document.getElementById('exportFileName').value = handle.name;
+        document.getElementById('exportPathDisplay').textContent = handle.name + ' (location selected)';
+      } catch (e) {
+        if (e.name !== 'AbortError') showToast('Could not select location: ' + e.message, 'danger');
+      }
+    });
 
     document.getElementById('previewBtn').addEventListener('click', function () {
       const yaml = generateYaml();

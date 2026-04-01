@@ -308,22 +308,24 @@ class TestConfigOverrides:
     """Team-level CapacityAdjustmentConfig overrides global AppConfig bounds."""
 
     def test_team_bounds_override_global(self):
-        # Global lower=1%, upper=10%; team has lower=20%, upper=50%
-        # capacity=20 PD, estimate=22 PD → −9.1%, within team lower bound of 20%
-        team_adj = CapacityAdjustmentConfig(lower_bound_pct=20.0, upper_bound_pct=50.0)
+        # Global upper=5%; team has upper=50%
+        # capacity=20 PD, estimate=18 PD → +11.1% over
+        # Global: 20 > 18×1.05=18.9 → out of bounds → would trigger adjustment
+        # Team:   20 < 18×1.50=27.0 → within team upper bound → no adjustment
+        team_adj = CapacityAdjustmentConfig(lower_bound_pct=1.0, upper_bound_pct=50.0)
         project = make_project(
             roles=[Role(name="Dev", max_fte=1.0, count=1)],
             phases=[Phase(name="P1", duration_months=1)],
-            estimates=[est("P1", 22.0)],
+            estimates=[est("P1", 18.0)],
             team_capacity_adj=team_adj,
             lower_bound_pct=1.0,
-            upper_bound_pct=10.0,
+            upper_bound_pct=5.0,   # global tight bound would trigger without team override
         )
-        adjuster = CapacityAdjuster(make_config(lower_bound_pct=1.0, upper_bound_pct=10.0))
+        adjuster = CapacityAdjuster(make_config(lower_bound_pct=1.0, upper_bound_pct=5.0))
         summaries = adjuster.recommend_adjustments(project)
         s = summaries[0]
-        # With global bounds (1%,10%), −9.1% would be out-of-bounds
-        # With team bounds (20%,50%), −9.1% is within −20% lower bound → in bounds
+        # With global upper (5%), +11.1% would be out-of-bounds
+        # With team upper (50%), +11.1% is within → in bounds
         assert s.within_tolerance is True
 
     def test_team_bounds_tighter_than_global_trigger_adjustment(self):

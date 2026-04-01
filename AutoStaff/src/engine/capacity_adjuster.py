@@ -176,7 +176,7 @@ class CapacityAdjuster:
         original_capacity = self._capacity_pd(team.roles, duration_months, wd)
         orig_delta = _delta_pct(original_capacity, estimated_pd)
 
-        target_low = estimated_pd * (1.0 - lower_bound_pct / 100.0)
+        target_low = estimated_pd  # capacity must cover the estimate
         target_high = estimated_pd * (1.0 + upper_bound_pct / 100.0)
         within_tolerance = target_low <= original_capacity <= target_high
 
@@ -196,15 +196,15 @@ class CapacityAdjuster:
 
         # --- Phase 1: Scale role counts toward the binding tolerance bound ---
         #
-        # Under-capacity (capacity < target_low):
-        #   Scale to target_low and use ceiling so the resulting count is always
-        #   enough to at least meet the lower bound.  Rounding to nearest (as
-        #   previously used) can round *down*, producing a count that is still
-        #   below target_low and can't be rescued by max_fte tuning alone.
+        # Under-capacity (capacity < estimated_pd):
+        #   Scale to estimated_pd and use ceiling so the resulting count is always
+        #   enough to cover the estimate.  Rounding to nearest can round *down*,
+        #   producing a count still below the estimate and not rescuable by
+        #   max_fte tuning alone.
         #
         # Over-capacity (capacity > target_high):
         #   Scale to target_high and use floor so we don't cut more people than
-        #   needed and accidentally drop below target_low.
+        #   needed and accidentally drop below the estimate.
         if original_capacity < target_low:
             scale = target_low / original_capacity if original_capacity > 0 else 1.0
             count_rounder = math.ceil

@@ -1,0 +1,168 @@
+config:
+  working_days_per_month: 18.5
+  effort_tolerance_pct: 50
+  min_allocation: 0.1
+  prefer_full_fte: true
+  allow_parallel_phases: true
+  capacity_adjustment_enabled: true
+  enable_pre_allocation_adjustment: true
+  lower_bound_pct: 50
+  upper_bound_pct: 50
+timeline:
+  start: "2026-06"
+  phases:
+    - name: Analysis
+      duration_months: 2
+    - name: Design
+      duration_months: 4
+    - name: Build
+      duration_months: 5
+    - name: Test
+      duration_months: 4
+    - name: Deploy
+      duration_months: 1
+    - name: PGL
+      duration_months: 3
+teams:
+  - name: Project Management
+    roles:
+      - name: Project Manager
+        max_fte: 0.9
+        count: 1
+      - name: PMO
+        max_fte: 1
+        count: 1
+  - name: FrontEnd
+    roles:
+      - name: Front End Lead
+        max_fte: 1
+        count: 1
+      - name: Front End Developer
+        max_fte: 1
+        count: 1
+  - name: BackEnd
+    roles:
+      - name: BackEnd Lead
+        max_fte: 1
+        count: 1
+      - name: BackEnd Developer
+        max_fte: 1
+        count: 1
+  - name: Testing
+    roles:
+      - name: Test Lead
+        max_fte: 1
+        count: 1
+      - name: Tester
+        max_fte: 1
+        count: 1
+  - name: Security
+    roles:
+      - name: SecOps
+        max_fte: 1
+        count: 1
+  - name: Infrastructure
+    roles:
+      - name: Infra Specialist
+        max_fte: 1
+        count: 1
+estimates:
+  - team: Project Management
+    phase: Analysis
+    effort_pd: 79.2
+  - team: Project Management
+    phase: Design
+    effort_pd: 81.6
+  - team: Project Management
+    phase: Build
+    effort_pd: 138
+  - team: Project Management
+    phase: Test
+    effort_pd: 120.6
+  - team: Project Management
+    phase: Deploy
+    effort_pd: 12
+  - team: Project Management
+    phase: PGL
+    effort_pd: 21.6
+  - team: FrontEnd
+    phase: Analysis
+    effort_pd: 80
+  - team: FrontEnd
+    phase: Design
+    effort_pd: 120
+  - team: FrontEnd
+    phase: Build
+    effort_pd: 350
+  - team: FrontEnd
+    phase: Test
+    effort_pd: 200
+  - team: FrontEnd
+    phase: Deploy
+    effort_pd: 20
+  - team: FrontEnd
+    phase: PGL
+    effort_pd: 60
+  - team: BackEnd
+    phase: Analysis
+    effort_pd: 160
+  - team: BackEnd
+    phase: Design
+    effort_pd: 220
+  - team: BackEnd
+    phase: Build
+    effort_pd: 420
+  - team: BackEnd
+    phase: Test
+    effort_pd: 240
+  - team: BackEnd
+    phase: Deploy
+    effort_pd: 40
+  - team: BackEnd
+    phase: PGL
+    effort_pd: 60
+  - team: Testing
+    phase: Test
+    effort_pd: 360
+  - team: Testing
+    phase: Deploy
+    effort_pd: 0
+  - team: Testing
+    phase: PGL
+    effort_pd: 0
+  - team: Security
+    phase: Analysis
+    effort_pd: 30
+  - team: Security
+    phase: Design
+    effort_pd: 60
+  - team: Security
+    phase: Build
+    effort_pd: 280
+  - team: Security
+    phase: Test
+    effort_pd: 125
+  - team: Security
+    phase: Deploy
+    effort_pd: 20
+  - team: Security
+    phase: PGL
+    effort_pd: 30
+  - team: Infrastructure
+    phase: Analysis
+    effort_pd: 120
+  - team: Infrastructure
+    phase: Design
+    effort_pd: 280
+  - team: Infrastructure
+    phase: Build
+    effort_pd: 100
+  - team: Infrastructure
+    phase: Test
+    effort_pd: 80
+  - team: Infrastructure
+    phase: Deploy
+    effort_pd: 20
+  - team: Infrastructure
+    phase: PGL
+    effort_pd: 30
