@@ -165,6 +165,12 @@
     .fte-low   { background: #ffe5d0 !important; color: #6e2e00; }
     .fte-frac  { background: #f8d7da !important; color: #58151c; }
     .fte-zero  { background: #f8f9fa !important; color: #ced4da; }
+    #allocTable tr.table-info td:first-child { background: #cff4fc !important; }
+    #allocTable tr.alloc-team-header td {
+      background: #2d3561 !important; color: #fff; font-weight: 700;
+      font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase;
+      padding: 4px 10px; border-bottom: 2px solid #1a1f36;
+    }
   </style>
 </head>
 <body>
@@ -378,7 +384,7 @@
         <!-- Warnings -->
         <div id="warningsSection" class="d-none mb-3">
           <div class="alert alert-warning py-2 mb-0">
-            <strong><i class="bi bi-exclamation-triangle-fill me-1"></i>Warnings</strong>
+            <strong><i class="bi bi-exclamation-triangle-fill me-1"></i>Notices &amp; Warnings</strong>
             <ul id="warningsList" class="mb-0 mt-1 ps-3 small"></ul>
           </div>
         </div>
@@ -1506,7 +1512,7 @@
     const teamMap = {};
     project.teams.forEach(t => { teamMap[t.name] = t; });
 
-    // Initialize grid
+    // Initialize grid for all pre-defined persons
     const grid = {};
     project.teams.forEach(team => {
       team.roles.forEach(role => {
@@ -1517,9 +1523,33 @@
       });
     });
 
-    // Person → max_fte lookup
+    // Person → max_fte (grows as auto-added persons are created)
     const personMaxFte = {};
     project.teams.forEach(t => t.roles.forEach(r => personNamesFor(r).forEach(n => { personMaxFte[n] = r.max_fte; })));
+
+    // teamPersons tracks which grid rows belong to each team (includes auto-added)
+    const teamPersons = {};
+    project.teams.forEach(t => { teamPersons[t.name] = []; });
+    project.teams.forEach(team => {
+      team.roles.forEach(role => {
+        personNamesFor(role).forEach(name => teamPersons[team.name].push(name));
+      });
+    });
+
+    // autoAddedPersons: set of names created beyond the defined headcount
+    const autoAddedPersons = new Set();
+
+    // Helper: ensure a person's grid row exists
+    function ensurePerson(pName, maxFte, teamName, isAutoAdded) {
+      if (!grid[pName]) {
+        grid[pName] = {};
+        allMonths.forEach(m => { grid[pName][m] = 0.0; });
+        personMaxFte[pName] = maxFte;
+        if (teamPersons[teamName] && !teamPersons[teamName].includes(pName))
+          teamPersons[teamName].push(pName);
+      }
+      if (isAutoAdded) autoAddedPersons.add(pName);
+    }
 
     const warnings = [];
     const firstPhaseName = enrichedPhases[0]?.name;
@@ -1543,35 +1573,62 @@
       let allocMonths = [...phase.monthList];
       if (phase.name === firstPhaseName) allocMonths = [...allocMonths].reverse();
 
-      const totalWeight = team.roles.reduce((s, r) => s + r.count * r.max_fte, 0);
+      // If team has no roles, synthesize a generic one so we can cover the estimate
+      const roles = team.roles.length > 0 ? team.roles
+        : [{ name: `${team.name} Member`, max_fte: 1.0, count: 0 }];
+
+      const totalWeight = roles.reduce((s, r) => s + Math.max(r.count, 1) * r.max_fte, 0);
       let teamAllocPd = 0;
 
-      for (const role of team.roles) {
-        const roleEffort = totalWeight > 0 ? est.effort_pd * (role.count * role.max_fte / totalWeight) : 0;
+      for (const role of roles) {
+        const effectiveWeight = Math.max(role.count, 1) * role.max_fte;
+        const roleEffort = totalWeight > 0 ? est.effort_pd * (effectiveWeight / totalWeight) : 0;
         const personCapPd = role.max_fte * allocMonths.length * wd;
-        let remRoleEffort = roleEffort;
+        if (personCapPd < 1e-9) continue; // role has zero capacity, skip
 
-        for (const pName of personNamesFor(role)) {
-          const personEffort = remRoleEffort > 0 ? Math.min(remRoleEffort, personCapPd) : 0;
+        let remRoleEffort = roleEffort;
+        const definedNames = personNamesFor(role); // names for count-defined persons
+
+        // Sequential packing: fill defined persons first, then auto-add as needed
+        // to guarantee the estimate is fully covered (no under-staffing).
+        let personIdx = 0;
+        while (remRoleEffort > 1e-9) {
+          // Determine person name: use defined names for first role.count persons,
+          // then generate auto-added names beyond that
+          let pName;
+          const isAutoAdded = personIdx >= definedNames.length;
+          if (!isAutoAdded) {
+            pName = definedNames[personIdx];
+          } else {
+            // Auto-added person: always numbered to distinguish from defined ones
+            pName = `${role.name} #${personIdx + 1}`;
+          }
+          ensurePerson(pName, role.max_fte, est.team, isAutoAdded);
+
+          const personEffort = Math.min(remRoleEffort, personCapPd);
           let monthAlloc = preferFull
             ? applyFullFtePref(allocMonths, role.max_fte, personEffort, wd, minAlloc)
             : distributeEvenly(allocMonths, role.max_fte, personEffort, wd, minAlloc);
           monthAlloc = applyMinAlloc(monthAlloc, minAlloc);
 
           for (const [m, fte] of Object.entries(monthAlloc)) {
-            if (grid[pName] && m in grid[pName]) grid[pName][m] += fte;
+            grid[pName][m] += fte;
           }
 
-          const personPd = Object.values(monthAlloc).reduce((s, v) => s + v, 0) * wd;
-          teamAllocPd += personPd;
+          teamAllocPd += Object.values(monthAlloc).reduce((s, v) => s + v, 0) * wd;
+          // Subtract requested (not actual) to avoid floating-point residuals
           remRoleEffort = Math.max(0, remRoleEffort - personEffort);
+          personIdx++;
+
+          if (personIdx > definedNames.length + 200) break; // safety valve
         }
       }
 
+      // Only warn if over-allocated beyond tolerance (under-allocation is now prevented)
       if (est.effort_pd > 0) {
         const dp = (teamAllocPd - est.effort_pd) / est.effort_pd * 100;
-        if (Math.abs(dp) > cfg.effort_tolerance_pct)
-          warnings.push(`${est.team}/${est.phase}: ${dp > 0 ? 'over' : 'under'}-allocated by ${Math.abs(dp).toFixed(1)}% (staffed ${teamAllocPd.toFixed(1)} PD vs estimated ${est.effort_pd.toFixed(1)} PD, tolerance ±${cfg.effort_tolerance_pct}%)`);
+        if (dp > cfg.effort_tolerance_pct)
+          warnings.push(`${est.team}/${est.phase}: over-allocated by ${dp.toFixed(1)}% (staffed ${teamAllocPd.toFixed(1)} PD vs estimated ${est.effort_pd.toFixed(1)} PD, tolerance +${cfg.effort_tolerance_pct}%)`);
       }
     }
 
@@ -1583,21 +1640,19 @@
       }
     }
 
-    return { grid, warnings, enrichedPhases, allMonths };
+    return { grid, warnings, enrichedPhases, allMonths, teamPersons, autoAddedPersons };
   }
 
   // ─────────────────── Validation ───────────────────
 
-  function validateAllocation(grid, project, enrichedPhases) {
+  function validateAllocation(grid, project, enrichedPhases, teamPersons) {
     const cfg = project.config;
     const wd = cfg.working_days_per_month;
     const phaseMap = {};
     enrichedPhases.forEach(p => { phaseMap[p.name] = p; });
-    const teamMap = {};
-    project.teams.forEach(t => { teamMap[t.name] = t; });
     const allMonths = enrichedPhases.flatMap(p => p.monthList);
 
-    // Per-month summary
+    // Per-month summary (sum over all grid rows, including auto-added persons)
     const perMonth = {};
     allMonths.forEach(m => {
       const totalFte = Object.values(grid).reduce((s, ra) => s + (ra[m] || 0), 0);
@@ -1615,18 +1670,16 @@
       });
     });
 
-    // Per-phase summary
+    // Per-phase summary — use teamPersons so auto-added persons are included
     const phaseAllocated = {};
     const phaseEstimated = {};
     for (const est of estimatesArr) {
-      const team = teamMap[est.team];
       const phase = phaseMap[est.phase];
-      if (!team || !phase) continue;
+      if (!phase) continue;
+      const persons = teamPersons[est.team] || [];
       let ta = 0;
-      team.roles.forEach(role => {
-        personNamesFor(role).forEach(pName => {
-          phase.monthList.forEach(m => { ta += (grid[pName]?.[m] || 0) * wd; });
-        });
+      persons.forEach(pName => {
+        phase.monthList.forEach(m => { ta += (grid[pName]?.[m] || 0) * wd; });
       });
       phaseAllocated[est.phase] = (phaseAllocated[est.phase] || 0) + ta;
       phaseEstimated[est.phase] = (phaseEstimated[est.phase] || 0) + est.effort_pd;
@@ -1640,19 +1693,17 @@
         allocatedPd: Math.round(allocPd * 100) / 100,
         estimatedPd: Math.round(estPd * 100) / 100,
         deltaPct: Math.round(delta * 10) / 10,
-        withinTolerance: Math.abs(delta) <= cfg.effort_tolerance_pct
+        // Tolerance check: only over-allocation > tolerance% is a violation;
+        // any under-allocation (delta < 0) should never happen with the new engine
+        withinTolerance: delta >= -0.05 && delta <= cfg.effort_tolerance_pct
       };
     }
 
-    // Per-role summary
+    // Per-role summary — include every person in the grid (auto-added inclusive)
     const perRole = {};
-    project.teams.forEach(team => {
-      team.roles.forEach(role => {
-        personNamesFor(role).forEach(pName => {
-          const allocPd = Object.values(grid[pName] || {}).reduce((s, v) => s + v, 0) * wd;
-          perRole[pName] = { allocatedPd: Math.round(allocPd * 100) / 100 };
-        });
-      });
+    Object.keys(grid).forEach(pName => {
+      const allocPd = Object.values(grid[pName] || {}).reduce((s, v) => s + v, 0) * wd;
+      perRole[pName] = { allocatedPd: Math.round(allocPd * 100) / 100 };
     });
 
     return { perPhase, perRole, perMonth };
@@ -1737,20 +1788,50 @@
     document.getElementById('resultsPlaceholder').style.display = 'none';
     document.getElementById('resultsContent').classList.remove('d-none');
 
-    const { grid, warnings, enrichedPhases, allMonths } = allocResult;
+    const { grid, warnings, enrichedPhases, allMonths, autoAddedPersons } = allocResult;
 
-    // Warnings
+    // Warnings + auto-add notice
     const warnSection = document.getElementById('warningsSection');
     const warnList = document.getElementById('warningsList');
-    if (warnings.length > 0) {
-      warnList.innerHTML = warnings.map(w => `<li>${escHtml(w)}</li>`).join('');
+    const allWarnings = [...warnings];
+    if (autoAddedPersons && autoAddedPersons.size > 0) {
+      allWarnings.unshift(`Auto-staffed ${autoAddedPersons.size} additional person(s) to cover estimates: ${[...autoAddedPersons].join(', ')}`);
+    }
+    if (allWarnings.length > 0) {
+      warnList.innerHTML = allWarnings.map((w, i) => {
+        const isAutoAdd = i === 0 && autoAddedPersons && autoAddedPersons.size > 0;
+        return `<li${isAutoAdd ? ' class="text-primary fw-semibold"' : ''}>${escHtml(w)}</li>`;
+      }).join('');
       warnSection.classList.remove('d-none');
     } else {
       warnSection.classList.add('d-none');
     }
 
-    // Allocation grid
-    const roleNames = Object.keys(grid);
+    // Allocation grid — build ordered row list: teams in defined order,
+    // roles within each team sorted alphabetically, persons numbered within role
+    const colCount = allMonths.length + 1; // +1 for the person name column
+
+    function parsePersonName(pName) {
+      const m = pName.match(/^(.*?)(?:\s+#(\d+))?$/);
+      return { base: m[1], num: m[2] ? parseInt(m[2]) : 0 };
+    }
+
+    // Build ordered person list per team, roles sorted A→Z, persons by number
+    const orderedRows = []; // [{ teamName, persons: [name,...] }]
+    allocResult.teamPersons && state.teams.forEach(team => {
+      const persons = (allocResult.teamPersons[team.name] || []).slice();
+      persons.sort((a, b) => {
+        const pa = parsePersonName(a), pb = parsePersonName(b);
+        const cmp = pa.base.localeCompare(pb.base);
+        return cmp !== 0 ? cmp : pa.num - pb.num;
+      });
+      if (persons.length > 0) orderedRows.push({ teamName: team.name, persons });
+    });
+    // Fallback: any grid rows not captured via teamPersons (shouldn't happen)
+    const listedPersons = new Set(orderedRows.flatMap(r => r.persons));
+    const strayPersons = Object.keys(grid).filter(n => !listedPersons.has(n));
+    if (strayPersons.length > 0) orderedRows.push({ teamName: '', persons: strayPersons });
+
     const table = document.getElementById('allocTable');
     let html = '<thead>';
     html += '<tr><th rowspan="2" style="vertical-align:bottom">Person</th>';
@@ -1762,16 +1843,26 @@
       ph.monthList.forEach(m => { html += `<th>${m.slice(5)}</th>`; });
     });
     html += '</tr></thead><tbody>';
-    roleNames.forEach(rName => {
-      html += `<tr><td>${escHtml(rName)}</td>`;
-      allMonths.forEach(m => {
-        const fte = grid[rName]?.[m] || 0;
-        const cls = fteCellClass(fte);
-        const display = fte > 0 ? fte.toFixed(2) : '';
-        html += `<td class="${cls}">${display}</td>`;
+
+    orderedRows.forEach(({ teamName, persons }) => {
+      // Team separator row
+      html += `<tr class="alloc-team-header"><td colspan="${colCount}"><i class="bi bi-people-fill me-2"></i>${escHtml(teamName || 'Other')}</td></tr>`;
+      persons.forEach(rName => {
+        const isAutoAdded = autoAddedPersons && autoAddedPersons.has(rName);
+        const nameCell = isAutoAdded
+          ? `${escHtml(rName)} <span class="badge bg-info text-dark ms-1" title="Auto-added to cover estimate">+auto</span>`
+          : escHtml(rName);
+        html += `<tr${isAutoAdded ? ' class="table-info"' : ''}><td style="padding-left:1.5rem">${nameCell}</td>`;
+        allMonths.forEach(m => {
+          const fte = grid[rName]?.[m] || 0;
+          const cls = fteCellClass(fte);
+          const display = fte > 0 ? fte.toFixed(2) : '';
+          html += `<td class="${cls}">${display}</td>`;
+        });
+        html += '</tr>';
       });
-      html += '</tr>';
     });
+
     html += '</tbody>';
     table.innerHTML = html;
 
@@ -1903,7 +1994,7 @@
 
     try {
       const allocResult = runAllocation(project);
-      const validReport = validateAllocation(allocResult.grid, project, allocResult.enrichedPhases);
+      const validReport = validateAllocation(allocResult.grid, project, allocResult.enrichedPhases, allocResult.teamPersons);
       const adjSummaries = recommendAdjustments(project);
 
       bootstrap.Tab.getOrCreateInstance(document.getElementById('resultsTabBtn')).show();
