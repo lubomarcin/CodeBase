@@ -141,7 +141,7 @@
     .report-empty { color: #adb5bd; font-size: 0.78rem; font-style: italic; }
 
     /* ── Allocation grid (Results tab) ── */
-    .alloc-wrapper { overflow: auto; border: 1px solid #c6cdd8; border-radius: 6px; max-height: 70vh; }
+    .alloc-wrapper { overflow-x: auto; border: 1px solid #c6cdd8; border-radius: 6px; }
     #allocTable { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.78rem; }
     #allocTable th {
       position: sticky; top: 0; z-index: 3;
@@ -149,8 +149,8 @@
       padding: 4px 6px; white-space: nowrap; text-align: center;
       border-right: 1px solid #495057; border-bottom: 2px solid #212529;
     }
-    #allocTable thead tr:first-child th { top: 0; z-index: 3; }
-    #allocTable thead tr:nth-child(2) th { top: 29px; z-index: 3; }
+    #allocTable thead tr:first-child th { top: 0; }
+    #allocTable thead tr:nth-child(2) th { top: 0; }
     #allocTable th.phase-header { background: #1a3461; font-size: 0.75rem; border-bottom: 1px solid #344a82; }
     #allocTable th:first-child { left: 0; z-index: 4 !important; text-align: left; min-width: 180px; }
     #allocTable td { padding: 3px 6px; border-bottom: 1px solid #c6cdd8; border-right: 1px solid #c6cdd8; text-align: center; }
@@ -193,8 +193,8 @@
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-timeline"><i class="bi bi-calendar3 me-1"></i>Timeline</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-teams"><i class="bi bi-people-fill me-1"></i>Teams</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-estimates"><i class="bi bi-grid-3x3-gap-fill me-1"></i>Estimates</button></li>
-    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-report"><i class="bi bi-bar-chart-line-fill me-1"></i>Report</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-results" id="resultsTabBtn"><i class="bi bi-grid-fill me-1"></i>Results</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-report"><i class="bi bi-bar-chart-line-fill me-1"></i>Report</button></li>
   </ul>
 
   <div class="tab-content" id="mainTabContent">
@@ -275,15 +275,6 @@
             <div class="card-body">
               <div class="mb-3">
                 <div class="form-check">
-                  <input type="checkbox" class="form-check-input" id="cfg_allow_parallel_phases">
-                  <label class="form-check-label" for="cfg_allow_parallel_phases">Allow parallel phases
-                    <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
-                      title="When on, multiple phases can overlap in the same calendar month. Default: off"></i>
-                  </label>
-                </div>
-              </div>
-              <div class="mb-3">
-                <div class="form-check">
                   <input type="checkbox" class="form-check-input" id="cfg_capacity_adjustment_enabled">
                   <label class="form-check-label" for="cfg_capacity_adjustment_enabled">Capacity adjustment enabled
                     <i class="bi bi-question-circle text-muted ms-1" data-bs-toggle="tooltip" data-bs-placement="right"
@@ -359,19 +350,7 @@
       </div>
     </div>
 
-    <!-- ══════════════ TAB 5: REPORT ══════════════ -->
-    <div class="tab-pane fade" id="tab-report" role="tabpanel">
-      <div class="d-flex align-items-center gap-3 mb-2">
-        <h6 class="mb-0">Team &times; Phase Summary</h6>
-        <span class="section-tip">Per cell: Capacity PDs (team roles max) / Estimated PDs / &Delta; = (Est &minus; Cap) &divide; Cap &times; 100%</span>
-      </div>
-      <div id="reportPlaceholder" class="no-data-msg">Define phases, teams and estimates first, then switch to this tab.</div>
-      <div class="report-wrapper" id="reportWrapper" style="display:none">
-        <table id="reportTable"></table>
-      </div>
-    </div>
-
-    <!-- ══════════════ TAB 6: RESULTS ══════════════ -->
+    <!-- ══════════════ TAB 5: RESULTS ══════════════ -->
     <div class="tab-pane fade" id="tab-results" role="tabpanel">
       <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
         <h6 class="mb-0">Allocation Results</h6>
@@ -447,6 +426,18 @@
             </table>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ TAB 6: REPORT ══════════════ -->
+    <div class="tab-pane fade" id="tab-report" role="tabpanel">
+      <div class="d-flex align-items-center gap-3 mb-2">
+        <h6 class="mb-0">Team &times; Phase Report</h6>
+        <span class="section-tip">Per cell: Allocated PDs / Estimated PDs / &Delta; = (Alloc &minus; Est) &divide; Est &times; 100% — updated on every Run Allocation</span>
+      </div>
+      <div id="reportPlaceholder" class="no-data-msg">Run Allocation first to populate this report.</div>
+      <div class="report-wrapper" id="reportWrapper" style="display:none">
+        <table id="reportTable"></table>
       </div>
     </div>
 
@@ -596,7 +587,7 @@
       effort_tolerance_pct:   n('cfg_effort_tolerance_pct'),
       min_allocation:         n('cfg_min_allocation'),
       prefer_full_fte:        b('cfg_prefer_full_fte'),
-      allow_parallel_phases:  b('cfg_allow_parallel_phases'),
+      allow_parallel_phases:  false,
       capacity_adjustment_enabled:       b('cfg_capacity_adjustment_enabled'),
       enable_pre_allocation_adjustment:  b('cfg_enable_pre_allocation_adjustment'),
       lower_bound_pct: n('cfg_lower_bound_pct'),
@@ -614,7 +605,6 @@
     setVal('cfg_lower_bound_pct',        c.lower_bound_pct);
     setVal('cfg_upper_bound_pct',        c.upper_bound_pct);
     setChk('cfg_prefer_full_fte',                    c.prefer_full_fte);
-    setChk('cfg_allow_parallel_phases',              c.allow_parallel_phases);
     setChk('cfg_capacity_adjustment_enabled',        c.capacity_adjustment_enabled);
     setChk('cfg_enable_pre_allocation_adjustment',   c.enable_pre_allocation_adjustment);
   }
@@ -838,62 +828,116 @@
   }
 
   // ─────────────────── REPORT MATRIX ───────────────────
-  function renderReport() {
+  function renderReport(allocResult) {
     const wrapper     = document.getElementById('reportWrapper');
     const placeholder = document.getElementById('reportPlaceholder');
-    const teams  = state.teams;
-    const phases = state.timeline.phases;
-    const wdpm   = state.config.working_days_per_month || 18.5;
 
-    if (teams.length === 0 || phases.length === 0) {
+    if (!allocResult) {
       wrapper.style.display = 'none';
       placeholder.style.display = '';
-      placeholder.textContent = teams.length === 0 && phases.length === 0
-        ? 'Define phases and teams first, then switch to this tab.'
-        : teams.length === 0 ? 'No teams defined yet.' : 'No phases defined yet.';
       return;
     }
 
+    const wd      = state.config.working_days_per_month || 18.5;
+    const tolPct  = state.config.effort_tolerance_pct   || 10;
+    const { grid, enrichedPhases, teamPersons } = allocResult;
+    const teams   = state.teams;
+
     placeholder.style.display = 'none';
-    wrapper.style.display = '';
+    wrapper.style.display     = '';
 
     const table = document.getElementById('reportTable');
 
-    // Header
+    // ── Header ──
     let html = '<thead><tr><th>Team \\ Phase</th>';
-    phases.forEach(ph => {
+    enrichedPhases.forEach(ph => {
       html += `<th>${escHtml(ph.name)}<br><small class="fw-normal">${ph.duration_months}m</small></th>`;
     });
-    html += '</tr></thead>';
+    html += '<th style="background:#2d3561">Total</th></tr></thead>';
 
-    // Body
+    // ── Body ──
+    const colAlloc = new Array(enrichedPhases.length).fill(0);
+    const colEst   = new Array(enrichedPhases.length).fill(0);
+    let grandAlloc = 0, grandEst = 0;
+
     html += '<tbody>';
     teams.forEach(team => {
+      const persons = teamPersons[team.name] || [];
       html += `<tr><td>${escHtml(team.name)}</td>`;
-      phases.forEach(ph => {
-        const capPD = team.roles.reduce((s, r) => s + (r.count * r.max_fte * ph.duration_months * wdpm), 0);
-        const estPD = state.estimates[estKey(team.name, ph.name)];
-        const hasEst = estPD != null && estPD !== '';
+      let rowAlloc = 0, rowEst = 0;
 
-        let deltaHtml = '';
-        if (hasEst && capPD > 0) {
-          const delta = (parseFloat(estPD) - capPD) / capPD * 100;
-          const cls   = delta > 0.05 ? 'report-delta-pos' : delta < -0.05 ? 'report-delta-neg' : 'report-delta-zero';
-          const sign  = delta > 0 ? '+' : '';
-          deltaHtml = `<div class="report-row"><span class="report-lbl">&Delta;</span><span class="${cls}">${sign}${delta.toFixed(1)}%</span></div>`;
-        } else if (hasEst) {
-          deltaHtml = `<div class="report-row"><span class="report-lbl">&Delta;</span><span class="report-delta-zero">—</span></div>`;
+      enrichedPhases.forEach((ph, ci) => {
+        // Allocated PD: sum FTE × WD for all team persons across this phase's months
+        let allocPd = 0;
+        persons.forEach(pName => {
+          ph.monthList.forEach(m => { allocPd += (grid[pName]?.[m] || 0) * wd; });
+        });
+        allocPd = Math.round(allocPd * 10) / 10;
+
+        const estVal  = state.estimates[estKey(team.name, ph.name)];
+        const hasEst  = estVal != null && estVal !== '' && !isNaN(estVal) && parseFloat(estVal) > 0;
+        const estPd   = hasEst ? parseFloat(estVal) : 0;
+
+        rowAlloc    += allocPd;
+        rowEst      += estPd;
+        colAlloc[ci] += allocPd;
+        colEst[ci]   += estPd;
+
+        if (!hasEst && allocPd === 0) {
+          html += '<td class="report-cell"><span class="report-empty">—</span></td>';
+          return;
         }
 
+        const deltaHtml = estPd > 0
+          ? (() => {
+              const delta = (allocPd - estPd) / estPd * 100;
+              const cls   = delta > tolPct + 0.05 ? 'report-delta-pos'
+                          : delta < -0.05          ? 'report-delta-neg'
+                          :                          'report-delta-zero';
+              return `<div class="report-row"><span class="report-lbl">&Delta;</span><span class="${cls}">${delta >= 0 ? '+' : ''}${delta.toFixed(1)}%</span></div>`;
+            })()
+          : '';
+
         html += `<td class="report-cell">
-          <div class="report-row"><span class="report-lbl">Cap</span><span class="report-val">${capPD.toFixed(1)}</span></div>
-          <div class="report-row"><span class="report-lbl">Est</span><span class="report-val-est">${hasEst ? parseFloat(estPD).toFixed(1) : '—'}</span></div>
+          <div class="report-row"><span class="report-lbl">Alloc</span><span class="report-val">${allocPd.toFixed(1)}</span></div>
+          <div class="report-row"><span class="report-lbl">Est</span><span class="report-val-est">${hasEst ? estPd.toFixed(1) : '—'}</span></div>
           ${deltaHtml}
         </td>`;
       });
+
+      // Row total
+      grandAlloc += rowAlloc;
+      grandEst   += rowEst;
+      const rd  = rowEst > 0 ? (rowAlloc - rowEst) / rowEst * 100 : 0;
+      const rcls = rd > tolPct + 0.05 ? 'report-delta-pos' : rd < -0.05 ? 'report-delta-neg' : 'report-delta-zero';
+      html += `<td class="report-cell" style="background:#f0f4ff">
+        <div class="report-row"><span class="report-lbl">Alloc</span><span class="report-val">${rowAlloc.toFixed(1)}</span></div>
+        <div class="report-row"><span class="report-lbl">Est</span><span class="report-val-est">${rowEst.toFixed(1)}</span></div>
+        <div class="report-row"><span class="report-lbl">&Delta;</span><span class="${rcls}">${rd >= 0 ? '+' : ''}${rd.toFixed(1)}%</span></div>
+      </td>`;
       html += '</tr>';
     });
-    html += '</tbody>';
+
+    // ── Footer totals row ──
+    html += '<tr style="font-weight:700"><td style="background:#c8d8fb">&#931; Total</td>';
+    enrichedPhases.forEach((ph, ci) => {
+      const a = colAlloc[ci], e = colEst[ci];
+      const d = e > 0 ? (a - e) / e * 100 : 0;
+      const cls = d > tolPct + 0.05 ? 'report-delta-pos' : d < -0.05 ? 'report-delta-neg' : 'report-delta-zero';
+      html += `<td class="report-cell" style="background:#dce6fd">
+        <div class="report-row"><span class="report-lbl">Alloc</span><span class="report-val">${a.toFixed(1)}</span></div>
+        <div class="report-row"><span class="report-lbl">Est</span><span class="report-val-est">${e.toFixed(1)}</span></div>
+        <div class="report-row"><span class="report-lbl">&Delta;</span><span class="${cls}">${d >= 0 ? '+' : ''}${d.toFixed(1)}%</span></div>
+      </td>`;
+    });
+    const gd   = grandEst > 0 ? (grandAlloc - grandEst) / grandEst * 100 : 0;
+    const gcls = gd > tolPct + 0.05 ? 'report-delta-pos' : gd < -0.05 ? 'report-delta-neg' : 'report-delta-zero';
+    html += `<td class="report-cell" style="background:#c8d8fb">
+      <div class="report-row"><span class="report-lbl">Alloc</span><span class="report-val">${grandAlloc.toFixed(1)}</span></div>
+      <div class="report-row"><span class="report-lbl">Est</span><span class="report-val-est">${grandEst.toFixed(1)}</span></div>
+      <div class="report-row"><span class="report-lbl">&Delta;</span><span class="${gcls}">${gd >= 0 ? '+' : ''}${gd.toFixed(1)}%</span></div>
+    </td>`;
+    html += '</tr></tbody>';
 
     table.innerHTML = html;
   }
@@ -1321,14 +1365,7 @@
       rebuildEstimatesMatrix();
     });
 
-    // ── Sync report tab when activated ──
-    document.querySelector('[data-bs-target="#tab-report"]').addEventListener('shown.bs.tab', function () {
-      readConfig();
-      readTimeline();
-      readTeams();
-      readEstimates();
-      renderReport();
-    });
+    // Report tab is populated by doRunAllocation(), not on tab activation.
 
     // ── Tooltips ──
     document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el =>
@@ -1999,6 +2036,7 @@
 
       bootstrap.Tab.getOrCreateInstance(document.getElementById('resultsTabBtn')).show();
       renderResults(allocResult, validReport, adjSummaries);
+      renderReport(allocResult);
 
       const warnCount = allocResult.warnings.length;
       showToast(
