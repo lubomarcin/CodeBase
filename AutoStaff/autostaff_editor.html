@@ -8,6 +8,7 @@
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
     /* ── Root vars ── */
     :root {
@@ -138,6 +139,32 @@
     .report-delta-neg { font-weight: 700; color: #198754; }
     .report-delta-zero { font-weight: 400; color: #6c757d; }
     .report-empty { color: #adb5bd; font-size: 0.78rem; font-style: italic; }
+
+    /* ── Allocation grid (Results tab) ── */
+    .alloc-wrapper { overflow: auto; border: 1px solid #c6cdd8; border-radius: 6px; max-height: 70vh; }
+    #allocTable { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.78rem; }
+    #allocTable th {
+      position: sticky; top: 0; z-index: 3;
+      background: #343a40; color: #fff;
+      padding: 4px 6px; white-space: nowrap; text-align: center;
+      border-right: 1px solid #495057; border-bottom: 2px solid #212529;
+    }
+    #allocTable thead tr:first-child th { top: 0; z-index: 3; }
+    #allocTable thead tr:nth-child(2) th { top: 29px; z-index: 3; }
+    #allocTable th.phase-header { background: #1a3461; font-size: 0.75rem; border-bottom: 1px solid #344a82; }
+    #allocTable th:first-child { left: 0; z-index: 4 !important; text-align: left; min-width: 180px; }
+    #allocTable td { padding: 3px 6px; border-bottom: 1px solid #c6cdd8; border-right: 1px solid #c6cdd8; text-align: center; }
+    #allocTable td:first-child {
+      position: sticky; left: 0; z-index: 2;
+      background: #eef1f7; font-weight: 600; white-space: nowrap; text-align: left;
+      border-right: 2px solid #b0bcd4; min-width: 180px; padding: 3px 8px;
+    }
+    .fte-full  { background: #a3cfbb !important; color: #0a3622; font-weight: 700; }
+    .fte-high  { background: #c3e6cb !important; color: #155724; }
+    .fte-med   { background: #fff3cd !important; color: #664d03; }
+    .fte-low   { background: #ffe5d0 !important; color: #6e2e00; }
+    .fte-frac  { background: #f8d7da !important; color: #58151c; }
+    .fte-zero  { background: #f8f9fa !important; color: #ced4da; }
   </style>
 </head>
 <body>
@@ -149,6 +176,7 @@
     <button class="btn btn-outline-light btn-sm" id="loadBtn"><i class="bi bi-upload me-1"></i>Load YAML</button>
     <button class="btn btn-outline-info btn-sm" id="previewBtn"><i class="bi bi-eye me-1"></i>Preview</button>
     <button class="btn btn-success btn-sm" id="exportBtn"><i class="bi bi-download me-1"></i>Export YAML</button>
+    <button class="btn btn-warning btn-sm fw-semibold" id="runAllocNavBtn"><i class="bi bi-play-fill me-1"></i>Run Allocation</button>
   </div>
 </nav>
 
@@ -160,6 +188,7 @@
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-teams"><i class="bi bi-people-fill me-1"></i>Teams</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-estimates"><i class="bi bi-grid-3x3-gap-fill me-1"></i>Estimates</button></li>
     <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-report"><i class="bi bi-bar-chart-line-fill me-1"></i>Report</button></li>
+    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-results" id="resultsTabBtn"><i class="bi bi-grid-fill me-1"></i>Results</button></li>
   </ul>
 
   <div class="tab-content" id="mainTabContent">
@@ -333,6 +362,85 @@
       <div id="reportPlaceholder" class="no-data-msg">Define phases, teams and estimates first, then switch to this tab.</div>
       <div class="report-wrapper" id="reportWrapper" style="display:none">
         <table id="reportTable"></table>
+      </div>
+    </div>
+
+    <!-- ══════════════ TAB 6: RESULTS ══════════════ -->
+    <div class="tab-pane fade" id="tab-results" role="tabpanel">
+      <div class="d-flex align-items-center gap-3 mb-3 flex-wrap">
+        <h6 class="mb-0">Allocation Results</h6>
+        <button class="btn btn-primary btn-sm" id="runAllocBtn"><i class="bi bi-play-fill me-1"></i>Run Allocation</button>
+        <button class="btn btn-outline-success btn-sm d-none" id="exportXlsxBtn"><i class="bi bi-file-earmark-excel me-1"></i>Export Excel</button>
+        <span class="section-tip">Staffing grid generated from current project definition</span>
+      </div>
+      <div id="resultsPlaceholder" class="no-data-msg">Click "Run Allocation" to generate the staffing grid.</div>
+      <div id="resultsContent" class="d-none">
+        <!-- Warnings -->
+        <div id="warningsSection" class="d-none mb-3">
+          <div class="alert alert-warning py-2 mb-0">
+            <strong><i class="bi bi-exclamation-triangle-fill me-1"></i>Warnings</strong>
+            <ul id="warningsList" class="mb-0 mt-1 ps-3 small"></ul>
+          </div>
+        </div>
+        <!-- Allocation Grid -->
+        <h6 class="mb-2 mt-1">Allocation Grid <small class="text-muted fw-normal">(FTE per month per person)</small></h6>
+        <div class="alloc-wrapper mb-4">
+          <table id="allocTable"></table>
+        </div>
+        <!-- Summaries -->
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <div class="card h-100">
+              <div class="card-header py-2 fw-semibold small">Phase Summary</div>
+              <div class="card-body p-0">
+                <table class="table table-sm table-striped mb-0" id="phaseSummaryTable">
+                  <thead class="table-dark"><tr>
+                    <th>Phase</th>
+                    <th class="text-end">Allocated PD</th>
+                    <th class="text-end">Estimated PD</th>
+                    <th class="text-end">Delta</th>
+                    <th>Status</th>
+                  </tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="card h-100">
+              <div class="card-header py-2 fw-semibold small">Monthly Headcount</div>
+              <div class="card-body p-0">
+                <table class="table table-sm table-striped mb-0" id="monthSummaryTable">
+                  <thead class="table-dark"><tr>
+                    <th>Month</th>
+                    <th class="text-end">Total FTE</th>
+                    <th class="text-end">Total PD</th>
+                  </tr></thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- Capacity Adjustments (conditional) -->
+        <div id="capacityAdjSection" class="d-none">
+          <h6 class="mb-2">Capacity Adjustment Recommendations</h6>
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered" id="capacityAdjTable">
+              <thead class="table-dark"><tr>
+                <th>Team</th><th>Phase</th>
+                <th class="text-end">Est. PD</th>
+                <th class="text-end">Orig. Cap</th>
+                <th class="text-end">Orig. Δ</th>
+                <th class="text-end">Rec. Cap</th>
+                <th class="text-end">Rec. Δ</th>
+                <th>Achievable</th>
+                <th>Changes</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1295,7 +1403,522 @@
     renderPhasesTable();
     renderTeams();
     renderEstimatesMatrix();
+
+    // ── Run Allocation buttons ──
+    document.getElementById('runAllocBtn').addEventListener('click', doRunAllocation);
+    document.getElementById('runAllocNavBtn').addEventListener('click', doRunAllocation);
+    document.getElementById('exportXlsxBtn').addEventListener('click', exportToExcel);
   });
+
+  // ═══════════════════════════════════════════════════════════════
+  //  ALLOCATION ENGINE  (JavaScript port of Python src/engine/)
+  // ═══════════════════════════════════════════════════════════════
+
+  // ─────────────────── Timeline helpers ───────────────────
+
+  function addMonthsYM(yyyyMM, n) {
+    const [y, m] = yyyyMM.split('-').map(Number);
+    const total = y * 12 + (m - 1) + n;
+    const ny = Math.floor(total / 12);
+    const nm = (total % 12) + 1;
+    return String(ny).padStart(4, '0') + '-' + String(nm).padStart(2, '0');
+  }
+
+  function computeEnrichedPhases(start, phases) {
+    let cur = start;
+    return phases.map(ph => {
+      const dur = parseInt(ph.duration_months) || 1;
+      const monthList = [];
+      let m = cur;
+      for (let i = 0; i < dur; i++) { monthList.push(m); m = addMonthsYM(m, 1); }
+      const result = { name: ph.name, duration_months: dur, start_month: monthList[0], end_month: monthList[monthList.length - 1], monthList };
+      cur = m;
+      return result;
+    });
+  }
+
+  // ─────────────────── FTE distribution rules ───────────────────
+
+  function applyFullFtePref(months, maxFte, effortPd, wd, minAlloc) {
+    const result = {};
+    months.forEach(m => { result[m] = 0.0; });
+    if (!months.length || effortPd <= 0) return result;
+    const cap = maxFte * wd;
+    const nFull = Math.min(Math.floor(effortPd / cap), months.length);
+    for (let i = 0; i < nFull; i++) result[months[i]] = maxFte;
+    const remPd = effortPd - nFull * cap;
+    const remMonths = months.length - nFull;
+    if (remPd > 1e-9 && remMonths > 0) {
+      const taperFte = remPd / (remMonths * wd);
+      const singleFte = remPd / wd;
+      if (taperFte >= minAlloc) {
+        for (let i = nFull; i < months.length; i++)
+          result[months[i]] = Math.round(Math.min(taperFte, maxFte) * 1e4) / 1e4;
+      } else if (singleFte >= minAlloc) {
+        result[months[nFull]] = Math.round(Math.min(singleFte, maxFte) * 1e4) / 1e4;
+      } else if (nFull > 0) {
+        result[months[nFull - 1]] = Math.round((result[months[nFull - 1]] + remPd / wd) * 1e4) / 1e4;
+      } else {
+        result[months[0]] = Math.round(Math.max(remPd / wd, minAlloc) * 1e4) / 1e4;
+      }
+    }
+    return result;
+  }
+
+  function distributeEvenly(months, maxFte, effortPd, wd, minAlloc) {
+    const result = {};
+    months.forEach(m => { result[m] = 0.0; });
+    if (!months.length || effortPd <= 0) return result;
+    const fpm = effortPd / (months.length * wd);
+    if (minAlloc > 0 && fpm < minAlloc) {
+      result[months[0]] = Math.round(Math.min(Math.max(effortPd / wd, minAlloc), maxFte) * 1e4) / 1e4;
+      return result;
+    }
+    months.forEach(m => { result[m] = Math.round(Math.min(fpm, maxFte) * 1e4) / 1e4; });
+    return result;
+  }
+
+  function applyMinAlloc(monthAlloc, minAlloc) {
+    const r = {};
+    for (const [m, fte] of Object.entries(monthAlloc)) r[m] = fte >= minAlloc ? fte : 0.0;
+    return r;
+  }
+
+  function personNamesFor(role) {
+    if (role.count === 1) return [role.name];
+    const names = [];
+    for (let i = 0; i < role.count; i++) names.push(`${role.name} #${i + 1}`);
+    return names;
+  }
+
+  // ─────────────────── Core allocation ───────────────────
+
+  function runAllocation(project) {
+    const cfg = project.config;
+    const wd = cfg.working_days_per_month;
+    const minAlloc = cfg.min_allocation;
+    const preferFull = cfg.prefer_full_fte;
+
+    const enrichedPhases = computeEnrichedPhases(project.timeline.start, project.timeline.phases);
+    const phaseMap = {};
+    enrichedPhases.forEach(p => { phaseMap[p.name] = p; });
+    const allMonths = enrichedPhases.flatMap(p => p.monthList);
+    const teamMap = {};
+    project.teams.forEach(t => { teamMap[t.name] = t; });
+
+    // Initialize grid
+    const grid = {};
+    project.teams.forEach(team => {
+      team.roles.forEach(role => {
+        personNamesFor(role).forEach(name => {
+          grid[name] = {};
+          allMonths.forEach(m => { grid[name][m] = 0.0; });
+        });
+      });
+    });
+
+    // Person → max_fte lookup
+    const personMaxFte = {};
+    project.teams.forEach(t => t.roles.forEach(r => personNamesFor(r).forEach(n => { personMaxFte[n] = r.max_fte; })));
+
+    const warnings = [];
+    const firstPhaseName = enrichedPhases[0]?.name;
+
+    // Build estimates list in team×phase order
+    const estimatesArr = [];
+    project.teams.forEach(team => {
+      enrichedPhases.forEach(ph => {
+        const key = estKey(team.name, ph.name);
+        const val = project.estimates[key];
+        if (val != null && val !== '' && !isNaN(val) && parseFloat(val) > 0)
+          estimatesArr.push({ team: team.name, phase: ph.name, effort_pd: parseFloat(val) });
+      });
+    });
+
+    for (const est of estimatesArr) {
+      const team = teamMap[est.team];
+      const phase = phaseMap[est.phase];
+      if (!team || !phase) continue;
+
+      let allocMonths = [...phase.monthList];
+      if (phase.name === firstPhaseName) allocMonths = [...allocMonths].reverse();
+
+      const totalWeight = team.roles.reduce((s, r) => s + r.count * r.max_fte, 0);
+      let teamAllocPd = 0;
+
+      for (const role of team.roles) {
+        const roleEffort = totalWeight > 0 ? est.effort_pd * (role.count * role.max_fte / totalWeight) : 0;
+        const personCapPd = role.max_fte * allocMonths.length * wd;
+        let remRoleEffort = roleEffort;
+
+        for (const pName of personNamesFor(role)) {
+          const personEffort = remRoleEffort > 0 ? Math.min(remRoleEffort, personCapPd) : 0;
+          let monthAlloc = preferFull
+            ? applyFullFtePref(allocMonths, role.max_fte, personEffort, wd, minAlloc)
+            : distributeEvenly(allocMonths, role.max_fte, personEffort, wd, minAlloc);
+          monthAlloc = applyMinAlloc(monthAlloc, minAlloc);
+
+          for (const [m, fte] of Object.entries(monthAlloc)) {
+            if (grid[pName] && m in grid[pName]) grid[pName][m] += fte;
+          }
+
+          const personPd = Object.values(monthAlloc).reduce((s, v) => s + v, 0) * wd;
+          teamAllocPd += personPd;
+          remRoleEffort = Math.max(0, remRoleEffort - personEffort);
+        }
+      }
+
+      if (est.effort_pd > 0) {
+        const dp = (teamAllocPd - est.effort_pd) / est.effort_pd * 100;
+        if (Math.abs(dp) > cfg.effort_tolerance_pct)
+          warnings.push(`${est.team}/${est.phase}: ${dp > 0 ? 'over' : 'under'}-allocated by ${Math.abs(dp).toFixed(1)}% (staffed ${teamAllocPd.toFixed(1)} PD vs estimated ${est.effort_pd.toFixed(1)} PD, tolerance ±${cfg.effort_tolerance_pct}%)`);
+      }
+    }
+
+    // Post-allocation: max_fte check
+    for (const [pName, maxFte] of Object.entries(personMaxFte)) {
+      for (const [m, fte] of Object.entries(grid[pName] || {})) {
+        if (fte > maxFte + 1e-9)
+          warnings.push(`${pName} [${m}]: FTE ${fte.toFixed(2)} exceeds max_fte ${maxFte.toFixed(2)}`);
+      }
+    }
+
+    return { grid, warnings, enrichedPhases, allMonths };
+  }
+
+  // ─────────────────── Validation ───────────────────
+
+  function validateAllocation(grid, project, enrichedPhases) {
+    const cfg = project.config;
+    const wd = cfg.working_days_per_month;
+    const phaseMap = {};
+    enrichedPhases.forEach(p => { phaseMap[p.name] = p; });
+    const teamMap = {};
+    project.teams.forEach(t => { teamMap[t.name] = t; });
+    const allMonths = enrichedPhases.flatMap(p => p.monthList);
+
+    // Per-month summary
+    const perMonth = {};
+    allMonths.forEach(m => {
+      const totalFte = Object.values(grid).reduce((s, ra) => s + (ra[m] || 0), 0);
+      perMonth[m] = { totalFte: Math.round(totalFte * 1e4) / 1e4, totalPd: Math.round(totalFte * wd * 100) / 100 };
+    });
+
+    // Build estimates list
+    const estimatesArr = [];
+    project.teams.forEach(team => {
+      enrichedPhases.forEach(ph => {
+        const key = estKey(team.name, ph.name);
+        const val = project.estimates[key];
+        if (val != null && val !== '' && !isNaN(val) && parseFloat(val) > 0)
+          estimatesArr.push({ team: team.name, phase: ph.name, effort_pd: parseFloat(val) });
+      });
+    });
+
+    // Per-phase summary
+    const phaseAllocated = {};
+    const phaseEstimated = {};
+    for (const est of estimatesArr) {
+      const team = teamMap[est.team];
+      const phase = phaseMap[est.phase];
+      if (!team || !phase) continue;
+      let ta = 0;
+      team.roles.forEach(role => {
+        personNamesFor(role).forEach(pName => {
+          phase.monthList.forEach(m => { ta += (grid[pName]?.[m] || 0) * wd; });
+        });
+      });
+      phaseAllocated[est.phase] = (phaseAllocated[est.phase] || 0) + ta;
+      phaseEstimated[est.phase] = (phaseEstimated[est.phase] || 0) + est.effort_pd;
+    }
+
+    const perPhase = {};
+    for (const [phaseName, estPd] of Object.entries(phaseEstimated)) {
+      const allocPd = phaseAllocated[phaseName] || 0;
+      const delta = estPd > 0 ? (allocPd - estPd) / estPd * 100 : 0;
+      perPhase[phaseName] = {
+        allocatedPd: Math.round(allocPd * 100) / 100,
+        estimatedPd: Math.round(estPd * 100) / 100,
+        deltaPct: Math.round(delta * 10) / 10,
+        withinTolerance: Math.abs(delta) <= cfg.effort_tolerance_pct
+      };
+    }
+
+    // Per-role summary
+    const perRole = {};
+    project.teams.forEach(team => {
+      team.roles.forEach(role => {
+        personNamesFor(role).forEach(pName => {
+          const allocPd = Object.values(grid[pName] || {}).reduce((s, v) => s + v, 0) * wd;
+          perRole[pName] = { allocatedPd: Math.round(allocPd * 100) / 100 };
+        });
+      });
+    });
+
+    return { perPhase, perRole, perMonth };
+  }
+
+  // ─────────────────── Capacity Adjuster ───────────────────
+
+  function recommendAdjustments(project) {
+    const cfg = project.config;
+    if (!cfg.capacity_adjustment_enabled) return [];
+    const wd = cfg.working_days_per_month;
+    const enrichedPhases = computeEnrichedPhases(project.timeline.start, project.timeline.phases);
+    const teamMap = {};
+    project.teams.forEach(t => { teamMap[t.name] = t; });
+    const summaries = [];
+
+    project.teams.forEach(team => {
+      enrichedPhases.forEach(ph => {
+        const key = estKey(team.name, ph.name);
+        const val = project.estimates[key];
+        if (val == null || val === '' || isNaN(val) || parseFloat(val) <= 0) return;
+        const estimatedPd = parseFloat(val);
+        const upperPct = cfg.upper_bound_pct;
+
+        const origCap = team.roles.reduce((s, r) => s + r.count * r.max_fte * ph.duration_months * wd, 0);
+        const origDelta = estimatedPd > 0 ? (origCap - estimatedPd) / estimatedPd * 100 : 0;
+        const targetLow = estimatedPd;
+        const targetHigh = estimatedPd * (1 + upperPct / 100);
+        const withinTol = origCap >= targetLow && origCap <= targetHigh;
+
+        if (withinTol) {
+          summaries.push({ teamName: team.name, phaseName: ph.name, estimatedPd, originalCapPd: Math.round(origCap * 100) / 100, recommendedCapPd: Math.round(origCap * 100) / 100, originalDeltaPct: Math.round(origDelta * 10) / 10, recommendedDeltaPct: Math.round(origDelta * 10) / 10, withinTolerance: true, adjustments: [], achievable: true });
+          return;
+        }
+
+        const scale = origCap < targetLow ? (origCap > 0 ? targetLow / origCap : 1) : targetHigh / origCap;
+        const rounder = origCap < targetLow ? Math.ceil : Math.floor;
+        let newRoles = team.roles.map(r => ({ ...r, count: Math.max(1, rounder(r.count * scale)) }));
+        let newCap = newRoles.reduce((s, r) => s + r.count * r.max_fte * ph.duration_months * wd, 0);
+
+        if (newCap > 0 && newCap < targetLow) {
+          const fteScale = targetLow / newCap;
+          newRoles = newRoles.map(r => ({ ...r, max_fte: Math.round(Math.min(1.0, Math.max(0.1, r.max_fte * fteScale)) * 100) / 100 }));
+          newCap = newRoles.reduce((s, r) => s + r.count * r.max_fte * ph.duration_months * wd, 0);
+        }
+
+        const achievable = newCap >= targetLow;
+        const adjustments = [];
+        team.roles.forEach((r, i) => {
+          const nr = newRoles[i];
+          if (nr.count !== r.count || Math.abs(nr.max_fte - r.max_fte) > 1e-4)
+            adjustments.push({ roleName: r.name, origCount: r.count, recCount: nr.count, origMaxFte: r.max_fte, recMaxFte: nr.max_fte });
+        });
+
+        const recDelta = estimatedPd > 0 ? (newCap - estimatedPd) / estimatedPd * 100 : 0;
+        summaries.push({ teamName: team.name, phaseName: ph.name, estimatedPd, originalCapPd: Math.round(origCap * 100) / 100, recommendedCapPd: Math.round(newCap * 100) / 100, originalDeltaPct: Math.round(origDelta * 10) / 10, recommendedDeltaPct: Math.round(recDelta * 10) / 10, withinTolerance: false, adjustments, achievable });
+      });
+    });
+    return summaries;
+  }
+
+  // ─────────────────── Results renderer ───────────────────
+
+  let _lastAllocResult = null;
+  let _lastValidReport = null;
+  let _lastAdjSummaries = null;
+
+  function fteCellClass(fte) {
+    if (fte >= 1.0 - 1e-6) return 'fte-full';
+    if (fte >= 0.75) return 'fte-high';
+    if (fte >= 0.50) return 'fte-med';
+    if (fte >= 0.25) return 'fte-low';
+    if (fte > 0) return 'fte-frac';
+    return 'fte-zero';
+  }
+
+  function renderResults(allocResult, validReport, adjSummaries) {
+    _lastAllocResult = allocResult;
+    _lastValidReport = validReport;
+    _lastAdjSummaries = adjSummaries;
+
+    document.getElementById('resultsPlaceholder').style.display = 'none';
+    document.getElementById('resultsContent').classList.remove('d-none');
+
+    const { grid, warnings, enrichedPhases, allMonths } = allocResult;
+
+    // Warnings
+    const warnSection = document.getElementById('warningsSection');
+    const warnList = document.getElementById('warningsList');
+    if (warnings.length > 0) {
+      warnList.innerHTML = warnings.map(w => `<li>${escHtml(w)}</li>`).join('');
+      warnSection.classList.remove('d-none');
+    } else {
+      warnSection.classList.add('d-none');
+    }
+
+    // Allocation grid
+    const roleNames = Object.keys(grid);
+    const table = document.getElementById('allocTable');
+    let html = '<thead>';
+    html += '<tr><th rowspan="2" style="vertical-align:bottom">Person</th>';
+    enrichedPhases.forEach(ph => {
+      html += `<th colspan="${ph.monthList.length}" class="phase-header">${escHtml(ph.name)}<br><small style="font-weight:normal;opacity:0.8">${ph.duration_months}m</small></th>`;
+    });
+    html += '</tr><tr>';
+    enrichedPhases.forEach(ph => {
+      ph.monthList.forEach(m => { html += `<th>${m.slice(5)}</th>`; });
+    });
+    html += '</tr></thead><tbody>';
+    roleNames.forEach(rName => {
+      html += `<tr><td>${escHtml(rName)}</td>`;
+      allMonths.forEach(m => {
+        const fte = grid[rName]?.[m] || 0;
+        const cls = fteCellClass(fte);
+        const display = fte > 0 ? fte.toFixed(2) : '';
+        html += `<td class="${cls}">${display}</td>`;
+      });
+      html += '</tr>';
+    });
+    html += '</tbody>';
+    table.innerHTML = html;
+
+    // Phase summary
+    const phaseTbody = document.querySelector('#phaseSummaryTable tbody');
+    phaseTbody.innerHTML = '';
+    enrichedPhases.forEach(ph => {
+      const s = validReport.perPhase[ph.name];
+      if (!s) return;
+      const dc = s.deltaPct > 0.05 ? 'text-danger' : s.deltaPct < -0.05 ? 'text-success' : 'text-muted';
+      const badge = s.withinTolerance ? '<span class="badge bg-success">OK</span>' : '<span class="badge bg-warning text-dark">WARN</span>';
+      phaseTbody.innerHTML += `<tr><td>${escHtml(ph.name)}</td><td class="text-end">${s.allocatedPd.toFixed(1)}</td><td class="text-end">${s.estimatedPd.toFixed(1)}</td><td class="text-end ${dc}">${s.deltaPct >= 0 ? '+' : ''}${s.deltaPct.toFixed(1)}%</td><td>${badge}</td></tr>`;
+    });
+
+    // Month summary
+    const monthTbody = document.querySelector('#monthSummaryTable tbody');
+    monthTbody.innerHTML = '';
+    allMonths.forEach(m => {
+      const s = validReport.perMonth[m];
+      if (!s) return;
+      monthTbody.innerHTML += `<tr><td>${m}</td><td class="text-end">${s.totalFte.toFixed(2)}</td><td class="text-end">${s.totalPd.toFixed(1)}</td></tr>`;
+    });
+
+    // Capacity adjustments
+    const adjSection = document.getElementById('capacityAdjSection');
+    const hasAdj = adjSummaries && adjSummaries.some(s => s.adjustments.length > 0);
+    if (hasAdj) {
+      const adjTbody = document.querySelector('#capacityAdjTable tbody');
+      adjTbody.innerHTML = '';
+      adjSummaries.forEach(s => {
+        if (!s.adjustments.length && s.withinTolerance) return;
+        const adjText = s.adjustments.map(a => {
+          let t = `${a.roleName}: ${a.origCount}→${a.recCount}`;
+          if (Math.abs(a.recMaxFte - a.origMaxFte) > 1e-4) t += ` FTE(${a.origMaxFte}→${a.recMaxFte})`;
+          return t;
+        }).join('; ');
+        const achvBadge = s.achievable ? '<span class="badge bg-success">YES</span>' : '<span class="badge bg-warning text-dark">BEST</span>';
+        adjTbody.innerHTML += `<tr><td>${escHtml(s.teamName)}</td><td>${escHtml(s.phaseName)}</td><td class="text-end">${s.estimatedPd.toFixed(1)}</td><td class="text-end">${s.originalCapPd.toFixed(1)}</td><td class="text-end">${s.originalDeltaPct >= 0 ? '+' : ''}${s.originalDeltaPct.toFixed(1)}%</td><td class="text-end">${s.recommendedCapPd.toFixed(1)}</td><td class="text-end">${s.recommendedDeltaPct >= 0 ? '+' : ''}${s.recommendedDeltaPct.toFixed(1)}%</td><td>${achvBadge}</td><td><small>${escHtml(adjText || '—')}</small></td></tr>`;
+      });
+      adjSection.classList.remove('d-none');
+    } else {
+      adjSection.classList.add('d-none');
+    }
+
+    document.getElementById('exportXlsxBtn').classList.remove('d-none');
+  }
+
+  // ─────────────────── Excel export ───────────────────
+
+  function exportToExcel() {
+    if (!_lastAllocResult || typeof XLSX === 'undefined') {
+      showToast('Excel export not available.', 'warning');
+      return;
+    }
+    const { grid, enrichedPhases, allMonths } = _lastAllocResult;
+    const validReport = _lastValidReport;
+    const adjSummaries = _lastAdjSummaries || [];
+    const wb = XLSX.utils.book_new();
+
+    // Sheet 1: Allocation Grid
+    const gridRows = [];
+    const phaseRow = ['Person'];
+    enrichedPhases.forEach(ph => {
+      phaseRow.push(ph.name);
+      for (let i = 1; i < ph.monthList.length; i++) phaseRow.push('');
+    });
+    gridRows.push(phaseRow);
+    const monthRow = [''];
+    allMonths.forEach(m => monthRow.push(m));
+    gridRows.push(monthRow);
+    Object.keys(grid).forEach(rName => {
+      const row = [rName];
+      allMonths.forEach(m => row.push(Math.round((grid[rName]?.[m] || 0) * 100) / 100));
+      gridRows.push(row);
+    });
+    const ws1 = XLSX.utils.aoa_to_sheet(gridRows);
+    ws1['!merges'] = [];
+    let colOff = 1;
+    enrichedPhases.forEach(ph => {
+      if (ph.monthList.length > 1)
+        ws1['!merges'].push({ s: { r: 0, c: colOff }, e: { r: 0, c: colOff + ph.monthList.length - 1 } });
+      colOff += ph.monthList.length;
+    });
+    XLSX.utils.book_append_sheet(wb, ws1, 'Allocation Grid');
+
+    // Sheet 2: Summary
+    const sumRows = [['Phase', 'Allocated PD', 'Estimated PD', 'Delta %', 'Status']];
+    enrichedPhases.forEach(ph => {
+      const s = validReport.perPhase[ph.name];
+      if (!s) return;
+      sumRows.push([ph.name, s.allocatedPd, s.estimatedPd, s.deltaPct, s.withinTolerance ? 'OK' : 'WARN']);
+    });
+    sumRows.push([]);
+    sumRows.push(['Month', 'Total FTE', 'Total PD']);
+    allMonths.forEach(m => {
+      const s = validReport.perMonth[m];
+      if (!s) return;
+      sumRows.push([m, s.totalFte, s.totalPd]);
+    });
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sumRows), 'Summary');
+
+    // Sheet 3: Capacity Adjustments (if any)
+    if (adjSummaries.some(s => s.adjustments.length > 0)) {
+      const adjRows = [['Team', 'Phase', 'Estimated PD', 'Orig. Cap PD', 'Orig. Delta %', 'Rec. Cap PD', 'Rec. Delta %', 'Achievable', 'Changes']];
+      adjSummaries.forEach(s => {
+        const adjText = s.adjustments.map(a => `${a.roleName}: ${a.origCount}→${a.recCount}`).join('; ');
+        adjRows.push([s.teamName, s.phaseName, s.estimatedPd, s.originalCapPd, s.originalDeltaPct, s.recommendedCapPd, s.recommendedDeltaPct, s.achievable ? 'YES' : 'BEST', adjText || '—']);
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(adjRows), 'Capacity Adjustments');
+    }
+
+    XLSX.writeFile(wb, 'autostaff_allocation.xlsx');
+    showToast('Excel exported as autostaff_allocation.xlsx');
+  }
+
+  // ─────────────────── Run allocation handler ───────────────────
+
+  function doRunAllocation() {
+    readConfig(); readTimeline(); readTeams(); readEstimates();
+    if (!state.timeline.phases.length) { showToast('Define at least one phase first.', 'warning'); return; }
+    if (!state.teams.length) { showToast('Define at least one team first.', 'warning'); return; }
+
+    const project = {
+      config: state.config,
+      timeline: state.timeline,
+      teams: state.teams,
+      estimates: state.estimates
+    };
+
+    try {
+      const allocResult = runAllocation(project);
+      const validReport = validateAllocation(allocResult.grid, project, allocResult.enrichedPhases);
+      const adjSummaries = recommendAdjustments(project);
+
+      bootstrap.Tab.getOrCreateInstance(document.getElementById('resultsTabBtn')).show();
+      renderResults(allocResult, validReport, adjSummaries);
+
+      const warnCount = allocResult.warnings.length;
+      showToast(
+        warnCount > 0 ? `Allocation complete — ${warnCount} warning(s).` : 'Allocation complete. No warnings.',
+        warnCount > 0 ? 'warning' : 'success'
+      );
+    } catch (err) {
+      showToast('Allocation error: ' + err.message, 'danger');
+      console.error(err);
+    }
+  }
 
 })();
 </script>
