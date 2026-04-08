@@ -152,7 +152,8 @@
     #allocTable thead tr:first-child th { top: 0; }
     #allocTable thead tr:nth-child(2) th { top: 0; }
     #allocTable th.phase-header { background: #1a3461; font-size: 0.75rem; border-bottom: 1px solid #344a82; }
-    #allocTable th:first-child { left: 0; z-index: 4 !important; text-align: left; min-width: 180px; }
+    #allocTable th.alloc-person-col { left: 0; z-index: 4 !important; text-align: left; min-width: 180px; }
+    #allocTable thead tr:nth-child(2) th { min-width: 44px; }
     #allocTable td { padding: 3px 6px; border-bottom: 1px solid #c6cdd8; border-right: 1px solid #c6cdd8; text-align: center; }
     #allocTable td:first-child {
       position: sticky; left: 0; z-index: 2;
@@ -1871,13 +1872,16 @@
 
     const table = document.getElementById('allocTable');
     let html = '<thead>';
-    html += '<tr><th rowspan="2" style="vertical-align:bottom">Person</th>';
+    html += '<tr><th rowspan="2" class="alloc-person-col" style="vertical-align:bottom">Person</th>';
     enrichedPhases.forEach(ph => {
       html += `<th colspan="${ph.monthList.length}" class="phase-header">${escHtml(ph.name)}<br><small style="font-weight:normal;opacity:0.8">${ph.duration_months}m</small></th>`;
     });
     html += '</tr><tr>';
     enrichedPhases.forEach(ph => {
-      ph.monthList.forEach(m => { html += `<th>${m.slice(5)}</th>`; });
+      const approxPxPerChar = 7;
+      const phaseNamePx = ph.name.length * approxPxPerChar + 20;
+      const minColW = Math.max(44, Math.ceil(phaseNamePx / ph.monthList.length));
+      ph.monthList.forEach(m => { html += `<th style="min-width:${minColW}px">${m.slice(5)}</th>`; });
     });
     html += '</tr></thead><tbody>';
 
